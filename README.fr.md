@@ -136,8 +136,10 @@ python3 egl-pont/adresses.py electron.sym \
 - Pendant qu'il tourne, Obsidian écoute sur un port DevTools local (9229, ce
   téléphone uniquement) : le veilleur en a besoin, et tout programme du
   téléphone pourrait s'en servir pour piloter Obsidian.
-- Le sélecteur de dossier d'Obsidian (« Ouvrir un dossier comme coffre ») n'a
-  pas été testé ; utilisez `coffre`.
+- Les menus natifs d'Obsidian (comme les trois points à côté d'un coffre dans
+  le gestionnaire de coffres) ne sont pas adaptés ; le choix des dossiers et
+  des fichiers passe par le sélecteur dans la page, à la place du dialogue de
+  bureau.
 - Mode paysage non géré.
 - Les fonctions propres aux vraies applications mobiles, absentes de la
   version de bureau, restent absentes.

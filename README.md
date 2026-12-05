@@ -133,8 +133,9 @@ python3 egl-pont/adresses.py electron.sym \
 - While it runs, Obsidian listens on a local DevTools port (9229, this phone
   only): the watcher needs it, and any program running on the phone could use
   it to drive Obsidian.
-- Obsidian's own folder picker ("Open folder as vault") has not been tested;
-  use `coffre`.
+- Obsidian's native menus (such as the three dots next to a vault in the
+  vault manager) are not adapted; choosing folders and files goes through
+  the in-page chooser instead of the desktop dialog.
 - Landscape mode not handled.
 - Features of the real mobile apps that the desktop build lacks stay absent.
 
