@@ -28,6 +28,26 @@ MOBILE = """(() => {
     s.textContent = ".is-phone.is-mobile { --mobile-sidebar-width: 84vw; }";
     document.head.appendChild(s);
   }
+  if (!window.__sailfishCoffres) {
+    // Vault management. The desktop build shows a native menu on the vault
+    // name, then opens the vault manager as a second window: neither suits
+    // Lipstick. The manager replaces the window instead; picking a vault
+    // there opens it again.
+    window.__sailfishCoffres = true;
+    app.openVaultChooser = () => {
+      electron.ipcRenderer.sendSync("starter");
+      window.close();
+    };
+    for (const type of ["click", "contextmenu"]) {
+      document.addEventListener(type, (e) => {
+        if (e.target.closest && e.target.closest(".workspace-drawer-header-name")) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (type === "click") app.openVaultChooser();
+        }
+      }, true);
+    }
+  }
   if (localStorage.EmulateMobile) return "ok";
   app.emulateMobile(true);
   return "set";
@@ -121,6 +141,7 @@ def main():
     pid = int(sys.argv[1])
     bureau = bool(os.environ.get("OBSIDIAN_SAILFISH_BUREAU"))
     starter = STARTER % json.dumps(open(os.path.join(ICI, "starter.css")).read())
+    selecteur = open(os.path.join(ICI, "selecteur.js")).read()
     vu = None  # time of the last answer from the DevTools port
     while os.path.exists("/proc/%d" % pid):
         time.sleep(0.5)
@@ -137,8 +158,10 @@ def main():
             try:
                 if url.endswith("starter.html"):
                     evaluer(p, starter)
+                    evaluer(p, selecteur)
                 elif url.endswith("index.html") and not bureau:
                     evaluer(p, MOBILE)
+                    evaluer(p, selecteur)
             except (OSError, ValueError, KeyError):
                 pass
 

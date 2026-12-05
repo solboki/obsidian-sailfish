@@ -29,8 +29,9 @@ whose Wayland relay it reuses.
 - Sailfish OS on aarch64 (developed on Sailfish OS 5.2).
 - `flatpak` and `flatpak-runner` (rinigus' packages, OBS repository
   `home:rinigus:flatpak`), `python3-dbus`, `python3-gobject`.
-- `gcc` to build the small graphics bridge (optional: without it, software
-  rendering).
+- `gcc` to build the small graphics bridge (optional: without it, the
+  installer downloads the prebuilt libraries of the latest
+  [Release](https://github.com/solboki/obsidian-sailfish/releases)).
 - A higher inotify limit than the Sailfish default, or Obsidian refuses to
   open a vault (`ENOSPC`). As root (`devel-su`):
 
@@ -57,6 +58,11 @@ notes) to open; `coffre` alone lists the known vaults. The cloned folder must
 stay in place. Update: `git pull`, `./install.sh`, then restart Obsidian.
 Removal: `./install.sh --desinstaller`.
 
+The launcher icon is given the Sailfish shape by `flatpak-runner-icon`, from
+[solboki/flatpak-runner](https://github.com/solboki/flatpak-runner): the
+script downloads it to `~/.local/bin` when it is not installed yet (aarch64),
+and keeps the original Obsidian icon when that fails.
+
 ## How it works
 
 | File | Role |
@@ -64,6 +70,7 @@ Removal: `./install.sh --desinstaller`.
 | `obsidian-sailfish` | launcher: starts the relay, the watcher, then Obsidian |
 | `wl-relais.py`, `maliit_pont.py` | Wayland relay and bridge to the Sailfish keyboard (copy of the firefox-sailfish ones, with changes for Chromium) |
 | `veilleur.py`, `starter.css` | while Obsidian runs: switches the phone interface on, adapts the vault chooser and the side panels, restarts a frozen Obsidian |
+| `selecteur.js` | in-page folder and file chooser, in place of the GTK dialog that Lipstick cannot show properly (saving dialogs, as for PDF export, are still native) |
 | `coffre` | registers the vault to open |
 | `rafraichissement.py` | reads the screen's refresh rate |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placed in front of the phone's driver: answers Chromium's request for a GBM display with the driver's Wayland display, paces frames at the screen's rate |

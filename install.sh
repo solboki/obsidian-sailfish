@@ -12,7 +12,12 @@ dire() { if [ -n "$FR" ]; then echo "$1"; else echo "$2"; fi; }
 [ "$(id -u)" -ne 0 ] || { dire "À lancer en utilisateur normal, pas en root." "Run as a normal user, not as root." >&2; exit 1; }
 
 if [ "$1" = "--desinstaller" ]; then
-    rm -f "$HOME/.local/bin/obsidian-sailfish" "$HOME/.local/share/applications/obsidian-sailfish.desktop"
+    rm -f "$HOME/.local/bin/obsidian-sailfish" "$HOME/.local/share/applications/obsidian-sailfish.desktop" "$HOME/.local/share/icons/obsidian-sailfish.png"
+    # the icon tool only if this script downloaded it (other adaptations may use it)
+    if [ -e "$HOME/.local/share/obsidian-sailfish/outil-icone" ]; then
+        rm -f "$HOME/.local/bin/flatpak-runner-icon"
+        rm -rf "$HOME/.local/share/obsidian-sailfish"
+    fi
     rm -rf "$HOME/.cache/obsidian-sailfish"
     update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
     dire "Adaptation retirée. Obsidian, ses réglages et vos coffres sont conservés (flatpak uninstall --user $APP pour retirer Obsidian)." "Adaptation removed. Obsidian, its settings and your vaults are kept (flatpak uninstall --user $APP to remove Obsidian)."
@@ -40,7 +45,8 @@ else
 fi
 
 dire "== Pont graphique (egl-pont)" "== Graphics bridge (egl-pont)"
-if command -v gcc >/dev/null; then
+# --precompile: use the prebuilt libraries even where gcc is installed
+if [ "$1" != "--precompile" ] && command -v gcc >/dev/null; then
     # built aside then moved: a running Obsidian keeps its own copy
     gcc -O1 -g -shared -fPIC -o "$ICI/egl-pont/libEGL.so.1.tmp" "$ICI/egl-pont/egl_pont.c" -ldl
     mv -f "$ICI/egl-pont/libEGL.so.1.tmp" "$ICI/egl-pont/libEGL.so.1"
@@ -51,19 +57,55 @@ if command -v gcc >/dev/null; then
         dire "Attention : egl-pont/adresses.txt ne correspond pas à cette version d'Obsidian ; rendu logiciel (lent) tant qu'elle n'est pas régénérée (voir README.fr.md)." "Warning: egl-pont/adresses.txt does not match this Obsidian version; software rendering (slow) until it is regenerated (see README.md)." >&2
     fi
 else
-    dire "gcc est absent : le pont graphique n'est pas compilé, Obsidian utilisera le rendu logiciel (lent). Voir README.fr.md." "gcc is missing: the graphics bridge is not built, Obsidian will use software rendering (slow). See README.md." >&2
+    # no compiler: the prebuilt libraries of the latest GitHub Release
+    dire "Téléchargement du pont graphique précompilé." "Downloading the prebuilt graphics bridge."
+    URL=https://github.com/solboki/obsidian-sailfish/releases/latest/download
+    TMP="$ICI/egl-pont/.telechargement"
+    rm -rf "$TMP"; mkdir -p "$TMP"
+    if (cd "$TMP" && for f in libEGL.so.1 libxl-pont.so SHA256SUMS; do curl -fsSL -o "$f" "$URL/$f" || exit 1; done && sha256sum -c SHA256SUMS >/dev/null); then
+        chmod +x "$TMP/libEGL.so.1" "$TMP/libxl-pont.so"
+        mv -f "$TMP/libEGL.so.1" "$TMP/libxl-pont.so" "$ICI/egl-pont/"
+    else
+        dire "Téléchargement impossible : Obsidian utilisera le rendu logiciel (lent). Voir README.fr.md." "Download failed: Obsidian will use software rendering (slow). See README.md." >&2
+    fi
+    rm -rf "$TMP"
 fi
 
 dire "== Lanceur" "== Launcher"
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
 ln -sf "$ICI/obsidian-sailfish" "$HOME/.local/bin/obsidian-sailfish"
+
+# Launcher icon in the Sailfish shape, made by flatpak-runner-icon
+# (https://github.com/solboki/flatpak-runner). Any failure here falls back
+# to the icon exported by Flatpak.
+ICONE="$HOME/.local/share/icons/obsidian-sailfish.png"
+OUTIL=$(PATH="$HOME/.local/bin:$PATH" command -v flatpak-runner-icon || true)
+if [ -z "$OUTIL" ] && [ "$ARCH" = aarch64 ]; then
+    OUTIL_URL=https://github.com/solboki/flatpak-runner/releases/download/v0.9.2/flatpak-runner-icon-aarch64
+    OUTIL_SHA=7e80444c1ab98f6d0e3a06b1a959c6c11252e77ecf82555bdbe84798ac469038
+    TMP="$HOME/.local/bin/.flatpak-runner-icon.tmp"
+    if curl -fsSL -o "$TMP" "$OUTIL_URL" && [ "$(sha256sum "$TMP" | cut -d' ' -f1)" = "$OUTIL_SHA" ]; then
+        chmod +x "$TMP"
+        mv -f "$TMP" "$HOME/.local/bin/flatpak-runner-icon"
+        OUTIL="$HOME/.local/bin/flatpak-runner-icon"
+        # remembered so that --desinstaller only removes what was put here
+        mkdir -p "$HOME/.local/share/obsidian-sailfish"
+        : > "$HOME/.local/share/obsidian-sailfish/outil-icone"
+    fi
+    rm -f "$TMP"
+fi
+if [ -z "$OUTIL" ] || ! "$OUTIL" "$APP" "$ICONE" >/dev/null 2>&1 || [ ! -s "$ICONE" ]; then
+    dire "Icône au style Sailfish indisponible : icône d'origine conservée." "Sailfish-style icon unavailable: keeping the original icon." >&2
+    ICONE="$HOME/.local/share/flatpak/exports/share/icons/hicolor/512x512/apps/$APP.png"
+fi
 cat > "$HOME/.local/share/applications/obsidian-sailfish.desktop" <<FIN
 [Desktop Entry]
 Type=Application
 Name=Obsidian
-Icon=$HOME/.local/share/flatpak/exports/share/icons/hicolor/512x512/apps/$APP.png
+Icon=$ICONE
 Exec=$HOME/.local/bin/obsidian-sailfish
 Categories=Office;
+X-Flatpak=$APP
 
 [X-Sailjail]
 Sandboxing=Disabled

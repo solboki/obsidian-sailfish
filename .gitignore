@@ -3,3 +3,4 @@ __pycache__/
 # built by install.sh
 egl-pont/*.so
 egl-pont/*.so.*
+.telechargement/

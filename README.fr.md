@@ -29,8 +29,9 @@ dont il reprend le relais Wayland.
 - Sailfish OS sur aarch64 (développé sur Sailfish OS 5.2).
 - `flatpak` et `flatpak-runner` (paquets de rinigus, dépôt OBS
   `home:rinigus:flatpak`), `python3-dbus`, `python3-gobject`.
-- `gcc` pour compiler le petit pont graphique (facultatif : sans lui, rendu
-  logiciel).
+- `gcc` pour compiler le petit pont graphique (facultatif : sans lui,
+  l'installateur télécharge les bibliothèques précompilées de la dernière
+  [Release](https://github.com/solboki/obsidian-sailfish/releases)).
 - Une limite inotify plus haute que celle de Sailfish, sinon Obsidian refuse
   d'ouvrir un coffre (`ENOSPC`). En root (`devel-su`) :
 
@@ -57,6 +58,11 @@ coffre (dossier de notes) ouvrir ; `coffre` seul liste les coffres connus. Le
 dossier cloné doit rester en place. Mise à jour : `git pull`, `./install.sh`,
 puis relancer Obsidian. Retrait : `./install.sh --desinstaller`.
 
+L'icône du lanceur est mise à la forme Sailfish par `flatpak-runner-icon`, de
+[solboki/flatpak-runner](https://github.com/solboki/flatpak-runner) : le
+script le télécharge dans `~/.local/bin` s'il n'est pas déjà installé
+(aarch64), et garde l'icône d'origine d'Obsidian en cas d'échec.
+
 ## Fonctionnement
 
 | Fichier | Rôle |
@@ -64,6 +70,7 @@ puis relancer Obsidian. Retrait : `./install.sh --desinstaller`.
 | `obsidian-sailfish` | lanceur : démarre le relais, le veilleur, puis Obsidian |
 | `wl-relais.py`, `maliit_pont.py` | relais Wayland et pont vers le clavier Sailfish (copie de ceux de firefox-sailfish, modifiée pour Chromium) |
 | `veilleur.py`, `starter.css` | pendant qu'Obsidian tourne : active l'interface téléphone, adapte le choix du coffre et les panneaux latéraux, relance un Obsidian gelé |
+| `selecteur.js` | sélecteur de dossier et de fichier dans la page, à la place du dialogue GTK que Lipstick affiche mal (les dialogues d'enregistrement, comme l'export PDF, restent natifs) |
 | `coffre` | enregistre le coffre à ouvrir |
 | `rafraichissement.py` | lit la fréquence de l'écran |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placée devant le pilote du téléphone : répond à la demande d'affichage GBM de Chromium par l'affichage Wayland du pilote, cadence les images au rythme de l'écran |
