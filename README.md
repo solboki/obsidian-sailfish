@@ -70,7 +70,7 @@ and keeps the original Obsidian icon when that fails.
 | `obsidian-sailfish` | launcher: starts the relay, the watcher, then Obsidian |
 | `wl-relais.py`, `maliit_pont.py` | Wayland relay and bridge to the Sailfish keyboard (copy of the firefox-sailfish ones, with changes for Chromium) |
 | `veilleur.py`, `starter.css` | while Obsidian runs: switches the phone interface on, adapts the vault chooser and the side panels, restarts a frozen Obsidian |
-| `selecteur.js` | in-page folder and file chooser, in place of the GTK dialog that Lipstick cannot show properly (saving dialogs, as for PDF export, are still native) |
+| `selecteur.js` | in-page chooser to pick a folder or a file and to save one (PDF and image export, plugins), in place of the GTK dialog that Lipstick cannot show properly |
 | `coffre` | registers the vault to open |
 | `rafraichissement.py` | reads the screen's refresh rate |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placed in front of the phone's driver: answers Chromium's request for a GBM display with the driver's Wayland display, paces frames at the screen's rate |

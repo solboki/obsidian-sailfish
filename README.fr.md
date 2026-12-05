@@ -70,7 +70,7 @@ script le télécharge dans `~/.local/bin` s'il n'est pas déjà installé
 | `obsidian-sailfish` | lanceur : démarre le relais, le veilleur, puis Obsidian |
 | `wl-relais.py`, `maliit_pont.py` | relais Wayland et pont vers le clavier Sailfish (copie de ceux de firefox-sailfish, modifiée pour Chromium) |
 | `veilleur.py`, `starter.css` | pendant qu'Obsidian tourne : active l'interface téléphone, adapte le choix du coffre et les panneaux latéraux, relance un Obsidian gelé |
-| `selecteur.js` | sélecteur de dossier et de fichier dans la page, à la place du dialogue GTK que Lipstick affiche mal (les dialogues d'enregistrement, comme l'export PDF, restent natifs) |
+| `selecteur.js` | sélecteur dans la page pour choisir un dossier ou un fichier et pour en enregistrer un (export PDF et image, extensions), à la place du dialogue GTK que Lipstick affiche mal |
 | `coffre` | enregistre le coffre à ouvrir |
 | `rafraichissement.py` | lit la fréquence de l'écran |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placée devant le pilote du téléphone : répond à la demande d'affichage GBM de Chromium par l'affichage Wayland du pilote, cadence les images au rythme de l'écran |

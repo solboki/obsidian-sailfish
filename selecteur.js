@@ -1,11 +1,13 @@
-// Folder and file chooser for Obsidian (vault manager, settings), drawn in
-// the page.
+// Folder and file chooser for Obsidian and its plugins (vault manager,
+// settings, PDF and image export), drawn in the page.
 //
 // The desktop build asks GTK for a folder or a file: a desktop dialog, tiny on a phone,
 // whose popovers Lipstick shows as separate windows. Obsidian calls it
 // synchronously, which a chooser drawn in the page cannot answer; so the first
 // call opens this chooser and answers "cancelled", and once a folder is picked
 // the same Obsidian button is pressed again and gets the folder as its answer.
+// The asynchronous calls (showOpenDialog, showSaveDialog) are simply answered
+// once the choice is made.
 (() => {
   if (window.__sailfishDossier) return "ok";
   if (!document.body || typeof require !== "function" || !window.electron) return "wait";
@@ -16,10 +18,12 @@
   const T = fr
     ? { choisir: "Choisir ce dossier", annuler: "Annuler", nouveau: "Nouveau dossier", creer: "Créer",
         nom: "Nom du dossier", vide: "Aucun sous-dossier", parent: "Dossier parent", titre: "Choisir un dossier",
-        fichier: "Choisir un fichier", rien: "Rien à choisir ici" }
+        fichier: "Choisir un fichier", rien: "Rien à choisir ici", enregistrer: "Enregistrer",
+        sous: "Enregistrer sous", remplacer: "Remplacer ?", nomFichier: "Nom du fichier" }
     : { choisir: "Choose this folder", annuler: "Cancel", nouveau: "New folder", creer: "Create",
         nom: "Folder name", vide: "No subfolder", parent: "Parent folder", titre: "Choose a folder",
-        fichier: "Choose a file", rien: "Nothing to choose here" };
+        fichier: "Choose a file", rien: "Nothing to choose here", enregistrer: "Save",
+        sous: "Save as", remplacer: "Replace?", nomFichier: "File name" };
 
   let choisi = null;  // folder picked, waiting for Obsidian to ask again
   let bouton = null;  // the Obsidian button that asked
@@ -35,15 +39,42 @@
     const p = o.properties || [];
     if (!p.includes("openDirectory") && !p.includes("openFile")) return natif.apply(dialog, args);
     if (choisi !== null) { const c = choisi; choisi = null; return [c]; }
-    // file mode: the extensions accepted, null for any
-    let ext = null;
-    if (!p.includes("openDirectory")) {
-      ext = [];
-      for (const f of o.filters || []) ext.push(...(f.extensions || []).map((x) => x.toLowerCase()));
-      if (!ext.length || ext.includes("*")) ext = "*";
-    }
-    ouvrir(o.title, o.defaultPath, ext);
+    const ext = p.includes("openDirectory") ? null : extensions(o.filters);
+    ouvrir({ titre: o.title, depart: o.defaultPath, ext, rendre: (chemin) => {
+      choisi = chemin;
+      if (bouton && bouton.isConnected) bouton.click();
+      choisi = null;  // not asked for after all: forget it
+    } });
     return undefined;
+  } });
+
+  // file mode: the extensions accepted, "*" for any
+  function extensions(filtres) {
+    const ext = [];
+    for (const f of filtres || []) ext.push(...(f.extensions || []).map((x) => x.toLowerCase()));
+    return !ext.length || ext.includes("*") ? "*" : ext;
+  }
+  const natifOuvrir = dialog.showOpenDialog;
+  Object.defineProperty(dialog, "showOpenDialog", { configurable: true, value: (...args) => {
+    const o = args[args.length - 1] || {};
+    const p = o.properties || [];
+    if (p.includes("multiSelections") || (!p.includes("openDirectory") && !p.includes("openFile"))) return natifOuvrir.apply(dialog, args);
+    return new Promise((resolve) => ouvrir({
+      titre: o.title, depart: o.defaultPath, ext: p.includes("openDirectory") ? null : extensions(o.filters),
+      rendre: (chemin) => resolve({ canceled: false, filePaths: [chemin] }),
+      annuler: () => resolve({ canceled: true, filePaths: [] }) }));
+  } });
+  let dernier = null;  // folder of the last file saved
+  Object.defineProperty(dialog, "showSaveDialog", { configurable: true, value: (...args) => {
+    const o = args[args.length - 1] || {};
+    const d = o.defaultPath || "";
+    // the files shown are those of the first filter, the kind being saved
+    const premier = (o.filters || [])[0];
+    return new Promise((resolve) => ouvrir({
+      titre: o.title || T.sous, depart: path.isAbsolute(d) ? path.dirname(d) : dernier,
+      ext: extensions(premier ? [premier] : []), enregistrer: path.basename(d),
+      rendre: (chemin) => { dernier = path.dirname(chemin); resolve({ canceled: false, filePath: chemin }); },
+      annuler: () => resolve({ canceled: true, filePath: "" }) }));
   } });
 
   const style = document.createElement("style");
@@ -62,7 +93,8 @@
     #sailfish-dossier .sd-pied { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 20px; justify-content: flex-end; }
     #sailfish-dossier button { min-height: 44px; padding: 0 16px; font-size: 16px; }
     #sailfish-dossier input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; }
-    #sailfish-dossier .sd-nouveau { display: flex; gap: 8px; padding: 8px 16px; }`;
+    #sailfish-dossier .sd-nouveau, #sailfish-dossier .sd-nom { display: flex; gap: 8px; padding: 8px 16px; }
+    #sailfish-dossier .sd-nom { padding: 10px 0 0; }`;
   document.head.appendChild(style);
 
   function el(type, classe, texte, parent) {
@@ -73,9 +105,16 @@
     return e;
   }
 
-  // ext: null to choose a folder, otherwise the file extensions accepted ("*" for any)
-  function ouvrir(titre, depart, ext) {
+  let abandon = null;  // tells the pending request that nothing was chosen
+
+  // d.ext: null to choose a folder, otherwise the file extensions accepted
+  // ("*" for any); d.enregistrer: default file name, to choose where to save;
+  // d.rendre(path) and d.annuler() give the answer
+  function ouvrir(d) {
     fermer();
+    abandon = d.annuler || null;
+    const titre = d.titre, depart = d.depart, ext = d.ext;
+    const sauver = typeof d.enregistrer === "string";
     let ici = depart && fs.existsSync(depart) ? depart : path.join(os.homedir(), "Documents");
     if (!fs.existsSync(ici)) ici = os.homedir();
     const boite = el("div", "", "", document.body);
@@ -83,6 +122,15 @@
     const tete = el("div", "sd-tete", "", boite);
     el("div", "sd-titre", titre || (ext ? T.fichier : T.titre), tete);
     const chemin = el("div", "sd-chemin", "", tete);
+    // the file name sits at the top, clear of the on-screen keyboard
+    let fichier = null;
+    if (sauver) {
+      fichier = el("input", "", "", el("div", "sd-nom", "", tete));
+      fichier.type = "text";
+      fichier.placeholder = T.nomFichier;
+      fichier.value = d.enregistrer;
+      fichier.oninput = () => { bChoisir.textContent = T.enregistrer; };
+    }
     const liste = el("div", "sd-liste", "", boite);
     const nouveau = el("div", "sd-nouveau", "", boite);
     nouveau.style.display = "none";
@@ -93,7 +141,7 @@
     const pied = el("div", "sd-pied", "", boite);
     const bAnnuler = el("button", "", T.annuler, pied);
     const bNouveau = el("button", "", T.nouveau, pied);
-    const bChoisir = el("button", "mod-cta", T.choisir, pied);
+    const bChoisir = el("button", "mod-cta", sauver ? T.enregistrer : T.choisir, pied);
 
     function montrer() {
       chemin.textContent = ici;
@@ -116,8 +164,12 @@
         el("div", "sd-ligne", d + (ext ? " /" : ""), liste).onclick = () => { ici = path.join(ici, d); montrer(); };
       }
       for (const f of fichiers.sort(tri)) {
-        el("div", "sd-ligne sd-fichier", f, liste).onclick = () => rendre(path.join(ici, f));
+        // when saving, touching a file takes its name
+        el("div", "sd-ligne " + (sauver ? "sd-discret" : "sd-fichier"), f, liste).onclick = sauver
+          ? () => { fichier.value = f; bChoisir.textContent = T.enregistrer; }
+          : () => rendre(path.join(ici, f));
       }
+      if (sauver) bChoisir.textContent = T.enregistrer;
       if (!dossiers.length && !fichiers.length) el("div", "sd-ligne sd-discret", ext ? T.rien : T.vide, liste);
       liste.scrollTop = 0;
     }
@@ -130,19 +182,28 @@
       ici = path.join(ici, n); nom.value = ""; nouveau.style.display = "none"; montrer();
     };
     function rendre(chemin) {
+      abandon = null;
       fermer();
-      choisi = chemin;
-      if (bouton && bouton.isConnected) bouton.click();
-      choisi = null;  // not asked for after all: forget it
+      d.rendre(chemin);
     }
-    bChoisir.onclick = () => rendre(ici);
-    if (ext) { bChoisir.style.display = "none"; bNouveau.style.display = "none"; }
+    bChoisir.onclick = () => {
+      if (!sauver) return rendre(ici);
+      const n = fichier.value.trim();
+      if (!n || n.includes("/")) return fichier.focus();
+      // an existing file asks for a second press
+      if (fs.existsSync(path.join(ici, n)) && bChoisir.textContent !== T.remplacer) { bChoisir.textContent = T.remplacer; return; }
+      rendre(path.join(ici, n));
+    };
+    if (ext && !sauver) { bChoisir.style.display = "none"; bNouveau.style.display = "none"; }
     montrer();
   }
 
   function fermer() {
     const b = document.getElementById("sailfish-dossier");
     if (b) b.remove();
+    const a = abandon;
+    abandon = null;
+    if (a) a();
   }
   return "set";
 })()
