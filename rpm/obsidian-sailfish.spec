@@ -1,6 +1,7 @@
 # Built by .github/workflows/build-rpm.yml, which cross-compiles the two
 # libraries of the graphics bridge first: this spec only installs files.
 %global debug_package %{nil}
+%global _build_id_links none
 %global __os_install_post %{nil}
 AutoReqProv: no
 
