@@ -16,6 +16,13 @@ if [ "$OBSIDIAN_SAILFISH_JOURNAL" != - ]; then
 fi
 rm -f "$CACHE/relancer"
 
+# Installed from the RPM package: Obsidian itself comes from Flathub, fetched
+# for the user at the first start behind a small progress screen (qml/).
+if [ ! -d "$HOME/.local/share/flatpak/app/$APP" ]; then
+    [ "$ICI" = /usr/share/obsidian-sailfish ] && sailfish-qml obsidian-sailfish
+    [ -d "$HOME/.local/share/flatpak/app/$APP" ] || { echo "Obsidian is not installed (see README.md)" >&2; exit 1; }
+fi
+
 # The relay: a local copy if there is one, otherwise the firefox-sailfish one.
 RELAIS="$ICI/wl-relais.py"
 [ -f "$RELAIS" ] || RELAIS="${OBSIDIAN_SAILFISH_RELAIS:-$HOME/src/firefox-sailfish}/wl-relais.py"
@@ -67,6 +74,17 @@ trap 'kill $PID_RELAIS $VEILLEUR 2>/dev/null; rm -f "$RUN/$NOM"' EXIT INT TERM
 #   request for a GBM display with the driver's Wayland display;
 # - two libraries flatpak-runner's GL extension lacks, copied next to it.
 EXT=/usr/lib/aarch64-linux-gnu/GL/host
+# The bridge must sit where the sandbox sees it: under the home folder. The
+# RPM package installs it in /usr/share, hidden by the Flatpak runtime.
+PONT="$ICI/egl-pont"
+case "$ICI" in
+    "$HOME"/*) ;;
+    *) PONT="$CACHE/egl-pont"
+       mkdir -p "$PONT"
+       for f in libEGL.so.1 libxl-pont.so adresses.txt; do
+           cmp -s "$ICI/egl-pont/$f" "$PONT/$f" || cp -f "$ICI/egl-pont/$f" "$PONT/$f" 2>/dev/null
+       done ;;
+esac
 GL_PLUS="$HOME/.cache/obsidian-sailfish/gl"
 lancer() {
     if [ "$GPU" = 1 ]; then
@@ -81,8 +99,8 @@ lancer() {
             python3 "$ICI/egl-pont/prepare.py" /usr/lib64/libhybris/eglplatform_wayland.so "$GL_PLUS/libhybris/eglplatform_wayland.so"
         GPU_FLATPAK="--filesystem=/system:ro --filesystem=/vendor:ro --filesystem=/apex:ro --device=all
             --env=OBSIDIAN_DISABLE_GPU=0 --env=EGL_PLATFORM=wayland
-            --env=LD_LIBRARY_PATH=$ICI/egl-pont:$GL_PLUS:$EXT/lib64:$EXT
-            --env=HYBRIS_EGLPLATFORM_DIR=$GL_PLUS/libhybris --env=EGL_PONT_ADRESSES=$ICI/egl-pont/adresses.txt
+            --env=LD_LIBRARY_PATH=$PONT:$GL_PLUS:$EXT/lib64:$EXT
+            --env=HYBRIS_EGLPLATFORM_DIR=$GL_PLUS/libhybris --env=EGL_PONT_ADRESSES=$PONT/adresses.txt
             --env=HYBRIS_LINKER_DIR=$EXT/lib64/libhybris/linker
             --env=HYBRIS_LD_LIBRARY_PATH=$EXT/libexec/droid-hybris/system/lib64:/usr/libexec/droid-hybris/system/lib64:/vendor/lib64:/system/lib64:/vendor/lib64/hw:/vendor/lib64/egl:/system/lib64/hw"
         MHZ="${OBSIDIAN_SAILFISH_MHZ:-$(python3 "$ICI/rafraichissement.py")}"
@@ -128,6 +146,13 @@ lancer "$@"
 n=0
 while [ -e "$CACHE/relancer" ] && [ $n -lt 3 ]; do
     n=$((n+1)); rm -f "$CACHE/relancer"
+
+# Installed from the RPM package: Obsidian itself comes from Flathub, fetched
+# for the user at the first start behind a small progress screen (qml/).
+if [ ! -d "$HOME/.local/share/flatpak/app/$APP" ]; then
+    [ "$ICI" = /usr/share/obsidian-sailfish ] && sailfish-qml obsidian-sailfish
+    [ -d "$HOME/.local/share/flatpak/app/$APP" ] || { echo "Obsidian is not installed (see README.md)" >&2; exit 1; }
+fi
     DEBUT=$(date +%s)
     lancer "$@"
 done

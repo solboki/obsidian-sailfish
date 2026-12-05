@@ -44,6 +44,30 @@ Ce sont les seules étapes qui demandent root.
 
 ## Installation
 
+### Paquet RPM
+
+Le plus simple. Téléchargez sur le téléphone le dernier
+`obsidian-sailfish-*.aarch64.rpm` des
+[Releases](https://github.com/solboki/obsidian-sailfish/releases), puis
+installez-le en l'ouvrant depuis le gestionnaire de fichiers (autorisez
+d'abord les logiciels non fiables dans les Paramètres), ou en root :
+
+```sh
+devel-su pkcon install-local obsidian-sailfish-*.aarch64.rpm
+```
+
+Le paquet amène `flatpak`, `flatpak-runner` et les modules Python, pourvu que
+les dépôts qui les fournissent soient activés, et relève la limite inotify.
+Obsidian lui-même n'est pas dans le paquet : au premier appui sur l'icône
+« Obsidian », un écran l'installe depuis Flathub pour votre utilisateur
+(plusieurs centaines de mégaoctets, quelques minutes), puis Obsidian démarre.
+Jusque-là l'icône est neutre : celle d'Obsidian est fabriquée sur le téléphone
+à partir du Flatpak, elle n'est pas redistribuée.
+Le paquet est construit par GitHub Actions
+(`.github/workflows/build-rpm.yml`).
+
+### Depuis les sources
+
 ```sh
 git clone https://github.com/solboki/obsidian-sailfish ~/src/obsidian-sailfish
 cd ~/src/obsidian-sailfish
@@ -71,6 +95,7 @@ script le télécharge dans `~/.local/bin` s'il n'est pas déjà installé
 | `wl-relais.py`, `maliit_pont.py` | relais Wayland et pont vers le clavier Sailfish (copie de ceux de firefox-sailfish, modifiée pour Chromium) |
 | `veilleur.py`, `starter.css` | pendant qu'Obsidian tourne : active l'interface téléphone, adapte le choix du coffre et les panneaux latéraux, relance un Obsidian gelé |
 | `selecteur.js` | sélecteur dans la page pour choisir un dossier ou un fichier et pour en enregistrer un (export PDF et image, extensions), à la place du dialogue GTK que Lipstick affiche mal |
+| `preparer.sh`, `lanceur.sh`, `qml/`, `rpm/` | préparation par utilisateur (Obsidian depuis Flathub, pilotes graphiques), entrée de la grille des applications et son icône, écran de premier lancement et fabrication du paquet RPM |
 | `coffre` | enregistre le coffre à ouvrir |
 | `rafraichissement.py` | lit la fréquence de l'écran |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placée devant le pilote du téléphone : répond à la demande d'affichage GBM de Chromium par l'affichage Wayland du pilote, cadence les images au rythme de l'écran |

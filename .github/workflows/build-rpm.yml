@@ -1,0 +1,70 @@
+# Builds the graphics bridge and the RPM (aarch64) on every push and on
+# demand. A vX.Y.Z tag also publishes them in a GitHub Release, together
+# with the two libraries install.sh downloads on phones without a compiler.
+name: Build RPM
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # 22.04: its glibc is older than the one of Sailfish OS 5
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the build tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q rpm gcc-aarch64-linux-gnu
+
+      # Outside a tag, the run number goes into the package Release so that a
+      # test build is never mistaken for a published version.
+      - name: Mark test builds
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: sed -i "s/^Release:.*/Release:    0.ci${{ github.run_number }}/" rpm/obsidian-sailfish.spec
+
+      - name: Check that the tag matches the spec version
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          version=$(awk '/^Version:/ {print $2}' rpm/obsidian-sailfish.spec)
+          test "v${version}" = "${GITHUB_REF_NAME}"
+
+      - name: Build the graphics bridge
+        run: |
+          aarch64-linux-gnu-gcc -O1 -shared -fPIC -o egl-pont/libEGL.so.1 egl-pont/egl_pont.c -ldl
+          aarch64-linux-gnu-gcc -O1 -shared -fPIC -o egl-pont/libxl-pont.so egl-pont/xl_pont.c
+          aarch64-linux-gnu-strip egl-pont/libEGL.so.1 egl-pont/libxl-pont.so
+          aarch64-linux-gnu-objdump -T egl-pont/libEGL.so.1 egl-pont/libxl-pont.so | grep -o 'GLIBC_[0-9.]*' | sort -uV
+
+      - name: Build the RPM
+        run: |
+          version=$(awk '/^Version:/ {print $2}' rpm/obsidian-sailfish.spec)
+          mkdir -p "$HOME/rpmbuild/SOURCES" dist
+          # the tree as checked out, with the libraries just built
+          tar czf "$HOME/rpmbuild/SOURCES/obsidian-sailfish-${version}.tar.gz" \
+            --exclude=.git --exclude=dist --transform "s,^\.,obsidian-sailfish-${version}," .
+          # --nodeps: the dependencies are those of Sailfish OS, not Ubuntu's
+          rpmbuild -bb --nodeps --target aarch64 rpm/obsidian-sailfish.spec
+          cp "$HOME"/rpmbuild/RPMS/aarch64/*.rpm egl-pont/libEGL.so.1 egl-pont/libxl-pont.so dist/
+          (cd dist && sha256sum libEGL.so.1 libxl-pont.so > SHA256SUMS)
+          rpm -qpi dist/*.rpm
+          rpm -qplv dist/*.rpm
+          rpm -qpR dist/*.rpm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-sailfish-run${{ github.run_number }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes

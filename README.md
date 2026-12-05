@@ -44,6 +44,28 @@ These are the only steps that need root.
 
 ## Installation
 
+### RPM package
+
+The simplest way. Download the latest `obsidian-sailfish-*.aarch64.rpm` from
+the [Releases](https://github.com/solboki/obsidian-sailfish/releases) on the
+phone, then install it by opening it from the file manager (allow untrusted
+software in Settings first), or as root:
+
+```sh
+devel-su pkcon install-local obsidian-sailfish-*.aarch64.rpm
+```
+
+The package pulls in `flatpak`, `flatpak-runner` and the Python modules, as
+long as the repositories that provide them are enabled, and raises the
+inotify limit. Obsidian itself is not in the package: the first time you
+touch the “Obsidian” icon, a screen installs it from Flathub for your user
+(several hundred megabytes, a few minutes), then Obsidian starts. Until then
+the icon is a plain one: Obsidian's own is made on the phone from the Flatpak,
+it is not redistributed. The package
+is built by GitHub Actions (`.github/workflows/build-rpm.yml`).
+
+### From the sources
+
 ```sh
 git clone https://github.com/solboki/obsidian-sailfish ~/src/obsidian-sailfish
 cd ~/src/obsidian-sailfish
@@ -71,6 +93,7 @@ and keeps the original Obsidian icon when that fails.
 | `wl-relais.py`, `maliit_pont.py` | Wayland relay and bridge to the Sailfish keyboard (copy of the firefox-sailfish ones, with changes for Chromium) |
 | `veilleur.py`, `starter.css` | while Obsidian runs: switches the phone interface on, adapts the vault chooser and the side panels, restarts a frozen Obsidian |
 | `selecteur.js` | in-page chooser to pick a folder or a file and to save one (PDF and image export, plugins), in place of the GTK dialog that Lipstick cannot show properly |
+| `preparer.sh`, `lanceur.sh`, `qml/`, `rpm/` | per-user setup (Obsidian from Flathub, graphics drivers), the app grid entry and its icon, the first-start screen and the RPM packaging |
 | `coffre` | registers the vault to open |
 | `rafraichissement.py` | reads the screen's refresh rate |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placed in front of the phone's driver: answers Chromium's request for a GBM display with the driver's Wayland display, paces frames at the screen's rate |

@@ -24,25 +24,12 @@ if [ "$1" = "--desinstaller" ]; then
     exit 0
 fi
 
-command -v flatpak >/dev/null || { dire "Flatpak n'est pas installé : voir README.fr.md." "Flatpak is not installed: see README.md." >&2; exit 1; }
 python3 -c "import dbus, gi" 2>/dev/null || {
     dire "Il manque python3-dbus ou python3-gobject (devel-su pkcon install python3-dbus python3-gobject)." "python3-dbus or python3-gobject is missing (devel-su pkcon install python3-dbus python3-gobject)." >&2; exit 1; }
 
-echo "== Obsidian (Flathub)"
-flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y --noninteractive flathub $APP
-
-dire "== Pilotes graphiques du téléphone (extension GL)" "== Phone graphics drivers (GL extension)"
+# Obsidian itself and the phone's graphics drivers
+"$ICI/preparer.sh"
 ARCH=$(uname -m)
-SYNC=/usr/share/flatpak-runner/scripts/flatpak-extension-hybris
-[ "$ARCH" = aarch64 ] && SYNC="$SYNC-aarch64"
-if [ -d "$HOME/.local/share/flatpak/extension/org.freedesktop.Platform.GL.host" ]; then
-    dire "Extension déjà présente." "Extension already there."
-elif [ -x "$SYNC" ]; then
-    "$SYNC"
-else
-    dire "flatpak-runner est absent : pas d'extension GL, Obsidian utilisera le rendu logiciel (lent)." "flatpak-runner is missing: no GL extension, Obsidian will use software rendering (slow)." >&2
-fi
 
 dire "== Pont graphique (egl-pont)" "== Graphics bridge (egl-pont)"
 # --precompile: use the prebuilt libraries even where gcc is installed
@@ -72,45 +59,9 @@ else
 fi
 
 dire "== Lanceur" "== Launcher"
-mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+mkdir -p "$HOME/.local/bin"
 ln -sf "$ICI/obsidian-sailfish" "$HOME/.local/bin/obsidian-sailfish"
-
-# Launcher icon in the Sailfish shape, made by flatpak-runner-icon
-# (https://github.com/solboki/flatpak-runner). Any failure here falls back
-# to the icon exported by Flatpak.
-ICONE="$HOME/.local/share/icons/obsidian-sailfish.png"
-OUTIL=$(PATH="$HOME/.local/bin:$PATH" command -v flatpak-runner-icon || true)
-if [ -z "$OUTIL" ] && [ "$ARCH" = aarch64 ]; then
-    OUTIL_URL=https://github.com/solboki/flatpak-runner/releases/download/v0.9.2/flatpak-runner-icon-aarch64
-    OUTIL_SHA=7e80444c1ab98f6d0e3a06b1a959c6c11252e77ecf82555bdbe84798ac469038
-    TMP="$HOME/.local/bin/.flatpak-runner-icon.tmp"
-    if curl -fsSL -o "$TMP" "$OUTIL_URL" && [ "$(sha256sum "$TMP" | cut -d' ' -f1)" = "$OUTIL_SHA" ]; then
-        chmod +x "$TMP"
-        mv -f "$TMP" "$HOME/.local/bin/flatpak-runner-icon"
-        OUTIL="$HOME/.local/bin/flatpak-runner-icon"
-        # remembered so that --desinstaller only removes what was put here
-        mkdir -p "$HOME/.local/share/obsidian-sailfish"
-        : > "$HOME/.local/share/obsidian-sailfish/outil-icone"
-    fi
-    rm -f "$TMP"
-fi
-if [ -z "$OUTIL" ] || ! "$OUTIL" "$APP" "$ICONE" >/dev/null 2>&1 || [ ! -s "$ICONE" ]; then
-    dire "Icône au style Sailfish indisponible : icône d'origine conservée." "Sailfish-style icon unavailable: keeping the original icon." >&2
-    ICONE="$HOME/.local/share/flatpak/exports/share/icons/hicolor/512x512/apps/$APP.png"
-fi
-cat > "$HOME/.local/share/applications/obsidian-sailfish.desktop" <<FIN
-[Desktop Entry]
-Type=Application
-Name=Obsidian
-Icon=$ICONE
-Exec=$HOME/.local/bin/obsidian-sailfish
-Categories=Office;
-X-Flatpak=$APP
-
-[X-Sailjail]
-Sandboxing=Disabled
-FIN
-update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+"$ICI/lanceur.sh" "$HOME/.local/bin/obsidian-sailfish"
 
 echo
 dire "Terminé : « Obsidian » apparaît dans la grille des applications." "Done: “Obsidian” now appears in the app grid."
