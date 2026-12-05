@@ -1,0 +1,139 @@
+#!/bin/sh
+# Starts Obsidian (Flatpak, official Flathub build) on Sailfish OS through
+# wl-relais, the Wayland relay written for firefox-sailfish.
+ICI="$(dirname "$(readlink -f "$0")")"
+RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+NOM="wayland-obs-$$"
+APP=md.obsidian.Obsidian
+
+# Everything is logged to a file (the last two runs are kept), unless
+# OBSIDIAN_SAILFISH_JOURNAL=- leaves the output where it is.
+CACHE="$HOME/.cache/obsidian-sailfish"
+mkdir -p "$CACHE"
+if [ "$OBSIDIAN_SAILFISH_JOURNAL" != - ]; then
+    [ -f "$CACHE/journal.log" ] && mv -f "$CACHE/journal.log" "$CACHE/journal.1.log"
+    exec >"$CACHE/journal.log" 2>&1
+fi
+rm -f "$CACHE/relancer"
+
+# The relay: a local copy if there is one, otherwise the firefox-sailfish one.
+RELAIS="$ICI/wl-relais.py"
+[ -f "$RELAIS" ] || RELAIS="${OBSIDIAN_SAILFISH_RELAIS:-$HOME/src/firefox-sailfish}/wl-relais.py"
+[ -f "$RELAIS" ] || { echo "wl-relais.py not found (install firefox-sailfish first)" >&2; exit 1; }
+
+# Interface scale: the window is 375 points wide, as on other phones.
+# OBSIDIAN_SAILFISH_ECHELLE forces another value.
+ECHELLE="$OBSIDIAN_SAILFISH_ECHELLE"
+if [ -z "$ECHELLE" ]; then
+    ECHELLE=$(cat /sys/class/drm/*/modes 2>/dev/null | LC_ALL=C awk -Fx '
+        { h = $2; sub(/[^0-9].*/, "", h); m = ($1 < h + 0) ? $1 : h + 0; if (m > max) max = m }
+        END { if (max > 0) printf "%.2f", max / 375; else print "2.75" }')
+fi
+
+# Flatpak's document portal can get stuck ("Transport endpoint is not
+# connected"): Flatpak then refuses to start anything. We repair it.
+if [ -e "$RUN/doc" ] || grep -q " $RUN/doc " /proc/mounts; then
+    if ! ls "$RUN/doc" >/dev/null 2>&1; then
+        fusermount -u "$RUN/doc" 2>/dev/null || fusermount -uz "$RUN/doc" 2>/dev/null
+        systemctl --user restart xdg-document-portal 2>/dev/null
+        sleep 1
+    fi
+fi
+
+# The relay is the Wayland client Lipstick sees: we give it the launcher's
+# name so that the app switcher associates the icon and title with it.
+# Full path to python3: where bash is BusyBox (no gnu-bash installed),
+# "exec -a" does not search PATH and fails with "python3: not found".
+bash -c 'exec -a "$0" "$@"' "$0" "$(command -v python3)" "$RELAIS" "$RUN/$NOM" &
+PID_RELAIS=$!
+trap 'kill $PID_RELAIS 2>/dev/null; rm -f "$RUN/$NOM"' EXIT INT TERM
+i=0
+while [ ! -S "$RUN/$NOM" ] && [ $i -lt 100 ]; do i=$((i+1)); sleep 0.05; done
+
+# The phone interface and the vault chooser are adapted while Obsidian runs,
+# through its DevTools port (local connections only): see veilleur.py.
+PORT="${OBSIDIAN_SAILFISH_PORT:-9229}"
+CDP_PORT="$PORT" python3 "$ICI/veilleur.py" $$ &
+VEILLEUR=$!
+trap 'kill $PID_RELAIS $VEILLEUR 2>/dev/null; rm -f "$RUN/$NOM"' EXIT INT TERM
+
+# Graphics: the phone's Android (hybris) GLES drivers, unless
+# OBSIDIAN_SAILFISH_GPU=0 asks for software rendering. Still under test: the
+# window used to stop updating after coming back to the foreground. Needs:
+# - the driver's Wayland plugin rewired to Chromium's libwayland (below);
+# - its GPU thread inside the main process, the only mode where it draws
+#   through a wl_egl_window (the separate GPU process wants dmabuf/GBM);
+# - egl-pont/libEGL.so.1 in front of the driver, which answers ANGLE's
+#   request for a GBM display with the driver's Wayland display;
+# - two libraries flatpak-runner's GL extension lacks, copied next to it.
+EXT=/usr/lib/aarch64-linux-gnu/GL/host
+GL_PLUS="$HOME/.cache/obsidian-sailfish/gl"
+lancer() {
+    if [ "$GPU" = 1 ]; then
+        mkdir -p "$GL_PLUS"
+        for f in libhybris-platformcommon.so.1 libui.so.1; do
+            [ "$GL_PLUS/$f" -nt "/usr/lib64/$f" ] || cp -L "/usr/lib64/$f" "$GL_PLUS/$f" 2>/dev/null
+        done
+        # The driver's Wayland plugin, rewired to Chromium's own libwayland
+        # (see egl-pont/xl_pont.c).
+        mkdir -p "$GL_PLUS/libhybris"
+        [ "$GL_PLUS/libhybris/eglplatform_wayland.so" -nt /usr/lib64/libhybris/eglplatform_wayland.so ] ||
+            python3 "$ICI/egl-pont/prepare.py" /usr/lib64/libhybris/eglplatform_wayland.so "$GL_PLUS/libhybris/eglplatform_wayland.so"
+        GPU_FLATPAK="--filesystem=/system:ro --filesystem=/vendor:ro --filesystem=/apex:ro --device=all
+            --env=OBSIDIAN_DISABLE_GPU=0 --env=EGL_PLATFORM=wayland
+            --env=LD_LIBRARY_PATH=$ICI/egl-pont:$GL_PLUS:$EXT/lib64:$EXT
+            --env=HYBRIS_EGLPLATFORM_DIR=$GL_PLUS/libhybris --env=EGL_PONT_ADRESSES=$ICI/egl-pont/adresses.txt
+            --env=HYBRIS_LINKER_DIR=$EXT/lib64/libhybris/linker
+            --env=HYBRIS_LD_LIBRARY_PATH=$EXT/libexec/droid-hybris/system/lib64:/usr/libexec/droid-hybris/system/lib64:/vendor/lib64:/system/lib64:/vendor/lib64/hw:/vendor/lib64/egl:/system/lib64/hw"
+        MHZ="${OBSIDIAN_SAILFISH_MHZ:-$(python3 "$ICI/rafraichissement.py")}"
+        GPU_ARGS="--in-process-gpu --use-gl=angle --use-angle=gles --ignore-gpu-blocklist --disable-gpu-sandbox"
+        # Screen faster than Chromium's fixed 60 Hz: lift Chromium's limit, the
+        # EGL bridge paces the frames at the screen's rate (EGL_PONT_MHZ).
+        # OBSIDIAN_SAILFISH_MHZ=60000 keeps Chromium's own 60 Hz.
+        if [ "${MHZ:-0}" -gt 61000 ] 2>/dev/null; then
+            GPU_ARGS="$GPU_ARGS --disable-frame-rate-limit"
+            GPU_FLATPAK="$GPU_FLATPAK --env=EGL_PONT_MHZ=$MHZ"
+        fi
+    else
+        GPU_FLATPAK="--env=OBSIDIAN_DISABLE_GPU=1"
+        GPU_ARGS=
+    fi
+    WAYLAND_DISPLAY="$NOM" flatpak run --user \
+        --socket=wayland --nosocket=x11 --nosocket=fallback-x11 \
+        $GPU_FLATPAK \
+        $OBSIDIAN_SAILFISH_FLATPAK_ARGS \
+        $APP \
+        --ozone-platform=wayland \
+        --force-device-scale-factor="$ECHELLE" \
+        --remote-debugging-port="$PORT" \
+        $GPU_ARGS $OBSIDIAN_SAILFISH_ARGS "$@"
+}
+
+GPU="${OBSIDIAN_SAILFISH_GPU:-1}"
+[ -f "$ICI/egl-pont/libEGL.so.1" ] && [ -d "$HOME/.local/share/flatpak/extension/org.freedesktop.Platform.GL.host" ] || GPU=0
+if [ "$GPU" = 1 ]; then
+    # egl-pont/adresses.txt holds addresses inside one precise Obsidian binary.
+    BINAIRE="$HOME/.local/share/flatpak/app/$APP/current/active/files/obsidian"
+    if [ ! "$CACHE/binaire.sha256" -nt "$BINAIRE" ]; then
+        sha256sum "$BINAIRE" 2>/dev/null | cut -d' ' -f1 > "$CACHE/binaire.sha256"
+    fi
+    if [ "$(sed -n 's/^sha256 //p' "$ICI/egl-pont/adresses.txt" 2>/dev/null)" != "$(cat "$CACHE/binaire.sha256")" ]; then
+        echo "obsidian-sailfish: egl-pont/adresses.txt does not match this Obsidian build (see egl-pont/adresses.py): software rendering" >&2
+        GPU=0
+    fi
+fi
+DEBUT=$(date +%s)
+lancer "$@"
+# veilleur.py killed a frozen Obsidian: start it again (three times at most).
+n=0
+while [ -e "$CACHE/relancer" ] && [ $n -lt 3 ]; do
+    n=$((n+1)); rm -f "$CACHE/relancer"
+    DEBUT=$(date +%s)
+    lancer "$@"
+done
+# The drivers failed at start (Obsidian gone within seconds): software rendering.
+if [ "$GPU" = 1 ] && [ $(($(date +%s) - DEBUT)) -lt 8 ]; then
+    echo "obsidian-sailfish: hardware graphics failed, falling back to software rendering" >&2
+    GPU=0
+    lancer "$@"
+fi

@@ -1,0 +1,121 @@
+# Obsidian sur Sailfish OS (adaptation Flatpak)
+
+*[English](README.md)*
+
+Ce projet fait tourner **l'Obsidian officiel de Flathub, non modifié**, sur
+Sailfish OS, avec l'interface téléphone d'Obsidian, le tactile, le clavier
+Sailfish et l'accélération graphique. Il ne contient aucun code d'Obsidian :
+seulement ce qu'il faut autour.
+
+Projet indépendant, sans lien avec Obsidian (Dynalist Inc.) ni Jolla. Il
+s'appuie sur [firefox-sailfish](https://github.com/solboki/firefox-sailfish),
+dont il reprend le relais Wayland.
+
+## Ce que ça apporte
+
+- **Relais Wayland** (`wl-relais.py`) entre Obsidian et Lipstick : Obsidian
+  démarre (Lipstick n'offre que `wl_compositor` v3), le tactile fonctionne sur
+  tout l'écran, le clavier virtuel Sailfish (Maliit) fonctionne avec les
+  suggestions de mots, les menus réagissent aux appuis.
+- **Interface téléphone** : la disposition mobile d'Obsidian est activée (la
+  version Flathub est l'application de bureau), les panneaux latéraux laissent
+  la note visible comme sur Android, le choix du coffre tient à l'écran.
+- **Accélération graphique** : Obsidian dessine avec les pilotes GLES Android
+  (hybris) du téléphone, au rythme de l'écran. Sans elle, le rendu logiciel
+  fonctionne mais il est poussif.
+
+## Prérequis
+
+- Sailfish OS sur aarch64 (développé sur Sailfish OS 5.2).
+- `flatpak` et `flatpak-runner` (paquets de rinigus, dépôt OBS
+  `home:rinigus:flatpak`), `python3-dbus`, `python3-gobject`.
+- `gcc` pour compiler le petit pont graphique (facultatif : sans lui, rendu
+  logiciel).
+- Une limite inotify plus haute que celle de Sailfish, sinon Obsidian refuse
+  d'ouvrir un coffre (`ENOSPC`). En root (`devel-su`) :
+
+  ```sh
+  echo fs.inotify.max_user_watches=524288 > /etc/sysctl.d/91-inotify.conf
+  sysctl -p /etc/sysctl.d/91-inotify.conf
+  ```
+
+Ce sont les seules étapes qui demandent root.
+
+## Installation
+
+```sh
+git clone https://github.com/solboki/obsidian-sailfish ~/src/obsidian-sailfish
+cd ~/src/obsidian-sailfish
+./install.sh
+./coffre ~/Documents/MonCoffre
+```
+
+Le script installe Obsidian depuis Flathub pour l'utilisateur (`--user`),
+prépare l'extension graphique du téléphone si besoin, compile le pont
+graphique, puis crée le lanceur. `coffre <dossier>` indique à Obsidian quel
+coffre (dossier de notes) ouvrir ; `coffre` seul liste les coffres connus. Le
+dossier cloné doit rester en place. Mise à jour : `git pull`, `./install.sh`,
+puis relancer Obsidian. Retrait : `./install.sh --desinstaller`.
+
+## Fonctionnement
+
+| Fichier | Rôle |
+| --- | --- |
+| `obsidian-sailfish` | lanceur : démarre le relais, le veilleur, puis Obsidian |
+| `wl-relais.py`, `maliit_pont.py` | relais Wayland et pont vers le clavier Sailfish (copie de ceux de firefox-sailfish, modifiée pour Chromium) |
+| `veilleur.py`, `starter.css` | pendant qu'Obsidian tourne : active l'interface téléphone, adapte le choix du coffre et les panneaux latéraux, relance un Obsidian gelé |
+| `coffre` | enregistre le coffre à ouvrir |
+| `rafraichissement.py` | lit la fréquence de l'écran |
+| `egl-pont/egl_pont.c` | `libEGL.so.1` placée devant le pilote du téléphone : répond à la demande d'affichage GBM de Chromium par l'affichage Wayland du pilote, cadence les images au rythme de l'écran |
+| `egl-pont/xl_pont.c`, `egl-pont/prepare.py`, `egl-pont/adresses.txt` | font utiliser au greffon Wayland du pilote la libwayland de Chromium (liée en statique) au lieu d'une seconde copie sur la même connexion |
+| `egl-pont/adresses.py` | régénère `adresses.txt` pour une autre version d'Obsidian |
+| `cdp.py`, `appui`, `symboliser.py` | outils de diagnostic |
+
+L'échelle d'affichage est calculée d'après la largeur de l'écran (fenêtre de
+375 points de large) ; `OBSIDIAN_SAILFISH_ECHELLE=2.5` force une autre valeur.
+`OBSIDIAN_SAILFISH_GPU=0` demande le rendu logiciel,
+`OBSIDIAN_SAILFISH_MHZ=60000` garde les 60 Hz de Chromium,
+`WL_RELAIS_PREDICTION=0` coupe les suggestions de mots, `WL_RELAIS_DEBUG=1`
+rend le relais bavard. Le journal du dernier lancement est dans
+`~/.cache/obsidian-sailfish/journal.log`. Les commentaires sont en anglais ;
+les identifiants et les messages du journal sont en français.
+
+### Après une mise à jour d'Obsidian
+
+`egl-pont/adresses.txt` contient des adresses dans un binaire précis
+d'Obsidian (son SHA-256 est en première ligne ; actuellement Obsidian 1.15.1,
+Electron 43.8.9, aarch64). Quand le binaire installé diffère, le lanceur
+repasse en rendu logiciel jusqu'à ce que la table soit régénérée à partir des
+symboles d'Electron (`electron-v<version>-linux-arm64-symbols.zip`, dans la
+Release GitHub d'Electron) :
+
+```sh
+python3 egl-pont/adresses.py electron.sym \
+    ~/.local/share/flatpak/app/md.obsidian.Obsidian/current/active/files/obsidian \
+    > egl-pont/adresses.txt
+```
+
+## Limites connues
+
+- Testé sur un seul modèle de téléphone (GPU Mali, écran 90 Hz) et un seul
+  coffre.
+- L'accélération graphique s'arrête après chaque mise à jour d'Obsidian, tant
+  que `adresses.txt` n'est pas régénéré (voir ci-dessus).
+- Pendant qu'il tourne, Obsidian écoute sur un port DevTools local (9229, ce
+  téléphone uniquement) : le veilleur en a besoin, et tout programme du
+  téléphone pourrait s'en servir pour piloter Obsidian.
+- Le sélecteur de dossier d'Obsidian (« Ouvrir un dossier comme coffre ») n'a
+  pas été testé ; utilisez `coffre`.
+- Mode paysage non géré.
+- Les fonctions propres aux vraies applications mobiles, absentes de la
+  version de bureau, restent absentes.
+
+## Comment c'est fait
+
+Le code a été écrit avec l'aide d'un assistant IA (Claude Fable, d'Anthropic),
+travaillant sur le téléphone lui-même sous la direction de l'auteur, et testé
+par l'auteur. Relectures et corrections bienvenues.
+
+## Licence
+
+[Mozilla Public License 2.0](LICENSE).

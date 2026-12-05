@@ -1,0 +1,119 @@
+# Obsidian on Sailfish OS (Flatpak adaptation)
+
+*[Français](README.fr.md)*
+
+This project runs the **official, unmodified Obsidian from Flathub** on
+Sailfish OS, with Obsidian's own phone interface, touch, the Sailfish keyboard
+and hardware-accelerated graphics. It contains no Obsidian code: only what is
+needed around it.
+
+Independent project, not affiliated with Obsidian (Dynalist Inc.) or Jolla.
+It builds on [firefox-sailfish](https://github.com/solboki/firefox-sailfish),
+whose Wayland relay it reuses.
+
+## What it brings
+
+- **Wayland relay** (`wl-relais.py`) between Obsidian and Lipstick: Obsidian
+  starts (Lipstick only offers `wl_compositor` v3), touch works on the whole
+  screen, the Sailfish virtual keyboard (Maliit) works with word suggestions,
+  menus react to taps.
+- **Phone interface**: Obsidian's mobile layout is switched on (the Flathub
+  build is the desktop application), side panels leave the note visible as on
+  Android, the vault chooser fits the screen.
+- **Hardware graphics**: Obsidian draws with the phone's Android (hybris)
+  GLES drivers, at the screen's refresh rate. Without it, software rendering
+  works but is sluggish.
+
+## Requirements
+
+- Sailfish OS on aarch64 (developed on Sailfish OS 5.2).
+- `flatpak` and `flatpak-runner` (rinigus' packages, OBS repository
+  `home:rinigus:flatpak`), `python3-dbus`, `python3-gobject`.
+- `gcc` to build the small graphics bridge (optional: without it, software
+  rendering).
+- A higher inotify limit than the Sailfish default, or Obsidian refuses to
+  open a vault (`ENOSPC`). As root (`devel-su`):
+
+  ```sh
+  echo fs.inotify.max_user_watches=524288 > /etc/sysctl.d/91-inotify.conf
+  sysctl -p /etc/sysctl.d/91-inotify.conf
+  ```
+
+These are the only steps that need root.
+
+## Installation
+
+```sh
+git clone https://github.com/solboki/obsidian-sailfish ~/src/obsidian-sailfish
+cd ~/src/obsidian-sailfish
+./install.sh
+./coffre ~/Documents/MyVault
+```
+
+The script installs Obsidian from Flathub for the user (`--user`), prepares
+the phone's graphics extension if needed, builds the graphics bridge, then
+creates the launcher. `coffre <folder>` tells Obsidian which vault (folder of
+notes) to open; `coffre` alone lists the known vaults. The cloned folder must
+stay in place. Update: `git pull`, `./install.sh`, then restart Obsidian.
+Removal: `./install.sh --desinstaller`.
+
+## How it works
+
+| File | Role |
+| --- | --- |
+| `obsidian-sailfish` | launcher: starts the relay, the watcher, then Obsidian |
+| `wl-relais.py`, `maliit_pont.py` | Wayland relay and bridge to the Sailfish keyboard (copy of the firefox-sailfish ones, with changes for Chromium) |
+| `veilleur.py`, `starter.css` | while Obsidian runs: switches the phone interface on, adapts the vault chooser and the side panels, restarts a frozen Obsidian |
+| `coffre` | registers the vault to open |
+| `rafraichissement.py` | reads the screen's refresh rate |
+| `egl-pont/egl_pont.c` | `libEGL.so.1` placed in front of the phone's driver: answers Chromium's request for a GBM display with the driver's Wayland display, paces frames at the screen's rate |
+| `egl-pont/xl_pont.c`, `egl-pont/prepare.py`, `egl-pont/adresses.txt` | make the driver's Wayland plugin use Chromium's own (statically linked) libwayland instead of a second copy on the same connection |
+| `egl-pont/adresses.py` | rebuilds `adresses.txt` for another Obsidian version |
+| `cdp.py`, `appui`, `symboliser.py` | diagnostic tools |
+
+The display scale is computed from the screen width (375-point wide window);
+`OBSIDIAN_SAILFISH_ECHELLE=2.5` forces another value.
+`OBSIDIAN_SAILFISH_GPU=0` asks for software rendering,
+`OBSIDIAN_SAILFISH_MHZ=60000` keeps Chromium's own 60 Hz,
+`WL_RELAIS_PREDICTION=0` turns word suggestions off, `WL_RELAIS_DEBUG=1` makes
+the relay verbose. The log of the last run is in
+`~/.cache/obsidian-sailfish/journal.log`. Comments are in English; identifiers
+and log messages are in French.
+
+### After an Obsidian update
+
+`egl-pont/adresses.txt` holds addresses inside one precise Obsidian binary
+(its SHA-256 is on the first line; currently Obsidian 1.15.1, Electron 43.8.9,
+aarch64). When the installed binary differs, the launcher falls back to
+software rendering until the table is rebuilt from Electron's symbols
+(`electron-v<version>-linux-arm64-symbols.zip`, from Electron's GitHub
+release):
+
+```sh
+python3 egl-pont/adresses.py electron.sym \
+    ~/.local/share/flatpak/app/md.obsidian.Obsidian/current/active/files/obsidian \
+    > egl-pont/adresses.txt
+```
+
+## Known limits
+
+- Tested on a single phone model (Mali GPU, 90 Hz screen) and one vault.
+- Hardware graphics stop after each Obsidian update until `adresses.txt` is
+  rebuilt (see above).
+- While it runs, Obsidian listens on a local DevTools port (9229, this phone
+  only): the watcher needs it, and any program running on the phone could use
+  it to drive Obsidian.
+- Obsidian's own folder picker ("Open folder as vault") has not been tested;
+  use `coffre`.
+- Landscape mode not handled.
+- Features of the real mobile apps that the desktop build lacks stay absent.
+
+## How it was made
+
+The code was written with the help of an AI assistant (Claude Fable, by
+Anthropic), working on the phone itself under the author's direction, and
+tested by the author. Reviews and corrections are welcome.
+
+## Licence
+
+[Mozilla Public License 2.0](LICENSE).

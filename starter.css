@@ -1,0 +1,20 @@
+/* Vault chooser of Obsidian ("starter" window) laid out for a phone screen:
+   one column, recent vaults first, no desktop title bar. */
+.titlebar { display: none !important; }
+body.starter { padding: 0 !important; }
+.starter-screen { position: absolute !important; inset: 0 !important; overflow-y: auto !important; }
+.starter-screen-inner { display: flex !important; flex-direction: column !important; height: auto !important; min-height: 100%; }
+.recent-vaults { width: auto !important; max-width: none !important; flex: none !important; border: 0 !important; padding: 24px 8px 0 !important; }
+.recent-vaults-list { max-height: none !important; }
+.splash { flex: none !important; width: auto !important; padding: 8px 12px 24px !important; }
+.splash-brand { display: none !important; }
+.open-vault-options-container, .open-vault-options { width: auto !important; max-width: none !important; margin: 0 !important; }
+.setting-item { flex-wrap: wrap; gap: 8px; }
+.recent-vaults, .recent-vaults-list { height: auto !important; min-height: 0 !important; overflow: visible !important; }
+.splash { height: auto !important; min-height: 0 !important; justify-content: flex-start !important; }
+.splash { display: block !important; }
+.open-vault-options-container, .open-vault-options {
+    position: static !important; transform: none !important; height: auto !important;
+    display: block !important; overflow: visible !important; opacity: 1 !important;
+}
+.starter-screen-inner { padding-bottom: 48px !important; }

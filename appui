@@ -1,0 +1,6 @@
+#!/bin/sh
+# Diagnostics: simulates a tap "x y" or a swipe "x1 y1 x2 y2" in screen pixels
+# (launcher started with WL_RELAIS_DEBUG=1).
+PID=$(pgrep -f 'wl-relais.py.*wayland-obs' | head -1)
+SOCK=$(tr '\0' '\n' < /proc/$PID/cmdline | grep wayland-obs)
+echo "$*" > "$SOCK.appui" && kill -USR1 "$PID"

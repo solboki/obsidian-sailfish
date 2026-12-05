@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Tells Obsidian which vault (folder of notes) to open at start.
+
+Usage: coffre <folder>     registers the folder and marks it as the open vault
+       coffre              lists the registered vaults
+
+Obsidian's own vault chooser is a fixed 800x650 desktop window that does not
+fit a phone screen; this writes the same file it would (obsidian.json).
+"""
+import json
+import os
+import sys
+import time
+
+FICHIER = os.path.expanduser("~/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json")
+
+
+def main():
+    try:
+        conf = json.load(open(FICHIER))
+    except (OSError, ValueError):
+        conf = {}
+    coffres = conf.setdefault("vaults", {})
+    if len(sys.argv) < 2:
+        for v in coffres.values():
+            print("*" if v.get("open") else " ", v.get("path"))
+        return
+    chemin = os.path.abspath(os.path.expanduser(sys.argv[1]))
+    if not os.path.isdir(chemin):
+        sys.exit("not a folder: " + chemin)
+    for v in coffres.values():
+        v.pop("open", None)
+    for v in coffres.values():
+        if v.get("path") == chemin:
+            v["open"] = True
+            break
+    else:
+        coffres[os.urandom(8).hex()] = {"path": chemin, "ts": int(time.time() * 1000), "open": True}
+    os.makedirs(os.path.dirname(FICHIER), exist_ok=True)
+    json.dump(conf, open(FICHIER, "w"))
+    print("open vault:", chemin)
+
+
+if __name__ == "__main__":
+    main()
