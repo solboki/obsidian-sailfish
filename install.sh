@@ -20,7 +20,10 @@ if [ "$1" = "--desinstaller" ]; then
     fi
     rm -rf "$HOME/.cache/obsidian-sailfish"
     update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
-    dire "Adaptation retirée. Obsidian, ses réglages et vos coffres sont conservés (flatpak uninstall --user $APP pour retirer Obsidian)." "Adaptation removed. Obsidian, its settings and your vaults are kept (flatpak uninstall --user $APP to remove Obsidian)."
+    # Obsidian itself goes too; its settings and the vaults are kept
+    flatpak uninstall --user -y --noninteractive $APP 2>/dev/null || true
+    flatpak uninstall --user -y --noninteractive --unused 2>/dev/null || true
+    dire "Adaptation et Obsidian retirés. Vos coffres ne sont pas touchés ; les réglages d'Obsidian (dont la liste des coffres) sont conservés : rm -rf ~/.var/app/$APP pour les effacer." "Adaptation and Obsidian removed. Your vaults are not touched; Obsidian's settings (among them the list of vaults) are kept: rm -rf ~/.var/app/$APP erases them."
     exit 0
 fi
 

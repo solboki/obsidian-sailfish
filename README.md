@@ -70,9 +70,22 @@ dependency. The package also raises the inotify limit.
 Obsidian itself is not in the package: the first time you
 touch the “Obsidian” icon, a screen installs it from Flathub for your user
 (several hundred megabytes, a few minutes), then Obsidian starts. Until then
-the icon is a plain one: Obsidian's own is made on the phone from the Flatpak,
-it is not redistributed. The package
-is built by GitHub Actions (`.github/workflows/build-rpm.yml`).
+the icon is the package's own: Obsidian's is made on the phone from the
+Flatpak, it is not redistributed. The package is built by GitHub Actions
+(`.github/workflows/build-rpm.yml`).
+
+To uninstall: long press on the icon in the app grid, or Harpoon, or
+`devel-su pkcon remove obsidian-sailfish`. Obsidian itself (the Flatpak) is
+removed too. Your vaults are never touched; Obsidian's settings (among them
+the list of vaults) are kept, and `rm -rf ~/.var/app/md.obsidian.Obsidian`
+erases them.
+
+[![Add to Harpoon](add-to-harpoon.png)](https://github.com/JuhaniLehtimaeki/Harpoon)
+
+With [Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon), scan this code
+(or add `https://github.com/solboki/obsidian-sailfish`) to install the package
+and follow its updates; the repository above must be enabled first, as
+Harpoon does not provide Flatpak.
 
 ### From the sources
 
@@ -88,7 +101,8 @@ the phone's graphics extension if needed, builds the graphics bridge, then
 creates the launcher. `coffre <folder>` tells Obsidian which vault (folder of
 notes) to open; `coffre` alone lists the known vaults. The cloned folder must
 stay in place. Update: `git pull`, `./install.sh`, then restart Obsidian.
-Removal: `./install.sh --desinstaller`.
+Removal: `./install.sh --desinstaller` (Obsidian goes too; its settings and
+your vaults are kept).
 
 The launcher icon is given the Sailfish shape by `flatpak-runner-icon`, from
 [solboki/flatpak-runner](https://github.com/solboki/flatpak-runner): the
@@ -103,6 +117,7 @@ and keeps the original Obsidian icon when that fails.
 | `wl-relais.py`, `maliit_pont.py` | Wayland relay and bridge to the Sailfish keyboard (copy of the firefox-sailfish ones, with changes for Chromium) |
 | `veilleur.py`, `starter.css` | while Obsidian runs: switches the phone interface on, adapts the vault chooser and the side panels, restarts a frozen Obsidian |
 | `selecteur.js` | in-page chooser to pick a folder or a file and to save one (PDF and image export, plugins), in place of the GTK dialog that Lipstick cannot show properly |
+| `liens.js` | hands links meant for other applications (web, mail, phone) to Sailfish's opening service, as the Flatpak portal for them does not exist on Sailfish |
 | `preparer.sh`, `lanceur.sh`, `qml/`, `rpm/` | per-user setup (Obsidian from Flathub, graphics drivers), the app grid entry and its icon, the first-start screen and the RPM packaging |
 | `coffre` | registers the vault to open |
 | `rafraichissement.py` | reads the screen's refresh rate |

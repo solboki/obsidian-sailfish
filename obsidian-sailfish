@@ -86,6 +86,8 @@ case "$ICI" in
        done ;;
 esac
 GL_PLUS="$HOME/.cache/obsidian-sailfish/gl"
+# org.sailfishos.fileservice: Sailfish's opening service, for the links meant
+# for other applications (see liens.js).
 lancer() {
     if [ "$GPU" = 1 ]; then
         mkdir -p "$GL_PLUS"
@@ -118,6 +120,7 @@ lancer() {
     fi
     WAYLAND_DISPLAY="$NOM" flatpak run --user \
         --socket=wayland --nosocket=x11 --nosocket=fallback-x11 \
+        --talk-name=org.sailfishos.fileservice \
         $GPU_FLATPAK \
         $OBSIDIAN_SAILFISH_FLATPAK_ARGS \
         $APP \

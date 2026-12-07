@@ -71,10 +71,22 @@ manquante. Le paquet relève aussi la limite inotify.
 Obsidian lui-même n'est pas dans le paquet : au premier appui sur l'icône
 « Obsidian », un écran l'installe depuis Flathub pour votre utilisateur
 (plusieurs centaines de mégaoctets, quelques minutes), puis Obsidian démarre.
-Jusque-là l'icône est neutre : celle d'Obsidian est fabriquée sur le téléphone
-à partir du Flatpak, elle n'est pas redistribuée.
-Le paquet est construit par GitHub Actions
-(`.github/workflows/build-rpm.yml`).
+Jusque-là l'icône est celle du paquet : celle d'Obsidian est fabriquée sur le
+téléphone à partir du Flatpak, elle n'est pas redistribuée. Le paquet est
+construit par GitHub Actions (`.github/workflows/build-rpm.yml`).
+
+Pour désinstaller : appui long sur l'icône dans la grille des applications,
+ou Harpoon, ou `devel-su pkcon remove obsidian-sailfish`. Obsidian lui-même
+(le Flatpak) est retiré aussi. Vos coffres ne sont jamais touchés ; les
+réglages d'Obsidian (dont la liste des coffres) sont conservés, et
+`rm -rf ~/.var/app/md.obsidian.Obsidian` les efface.
+
+[![Ajouter à Harpoon](add-to-harpoon.png)](https://github.com/JuhaniLehtimaeki/Harpoon)
+
+Avec [Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon), scannez ce code
+(ou ajoutez `https://github.com/solboki/obsidian-sailfish`) pour installer le
+paquet et suivre ses mises à jour ; le dépôt ci-dessus doit être activé
+d'abord, car Harpoon ne fournit pas Flatpak.
 
 ### Depuis les sources
 
@@ -90,7 +102,8 @@ prépare l'extension graphique du téléphone si besoin, compile le pont
 graphique, puis crée le lanceur. `coffre <dossier>` indique à Obsidian quel
 coffre (dossier de notes) ouvrir ; `coffre` seul liste les coffres connus. Le
 dossier cloné doit rester en place. Mise à jour : `git pull`, `./install.sh`,
-puis relancer Obsidian. Retrait : `./install.sh --desinstaller`.
+puis relancer Obsidian. Retrait : `./install.sh --desinstaller`
+(Obsidian part aussi ; ses réglages et vos coffres sont conservés).
 
 L'icône du lanceur est mise à la forme Sailfish par `flatpak-runner-icon`, de
 [solboki/flatpak-runner](https://github.com/solboki/flatpak-runner) : le
@@ -105,6 +118,7 @@ script le télécharge dans `~/.local/bin` s'il n'est pas déjà installé
 | `wl-relais.py`, `maliit_pont.py` | relais Wayland et pont vers le clavier Sailfish (copie de ceux de firefox-sailfish, modifiée pour Chromium) |
 | `veilleur.py`, `starter.css` | pendant qu'Obsidian tourne : active l'interface téléphone, adapte le choix du coffre et les panneaux latéraux, relance un Obsidian gelé |
 | `selecteur.js` | sélecteur dans la page pour choisir un dossier ou un fichier et pour en enregistrer un (export PDF et image, extensions), à la place du dialogue GTK que Lipstick affiche mal |
+| `liens.js` | confie les liens destinés à d'autres applications (web, courriel, téléphone) au service d'ouverture de Sailfish, le portail Flatpak prévu pour cela n'existant pas sur Sailfish |
 | `preparer.sh`, `lanceur.sh`, `qml/`, `rpm/` | préparation par utilisateur (Obsidian depuis Flathub, pilotes graphiques), entrée de la grille des applications et son icône, écran de premier lancement et fabrication du paquet RPM |
 | `coffre` | enregistre le coffre à ouvrir |
 | `rafraichissement.py` | lit la fréquence de l'écran |

@@ -142,6 +142,7 @@ def main():
     bureau = bool(os.environ.get("OBSIDIAN_SAILFISH_BUREAU"))
     starter = STARTER % json.dumps(open(os.path.join(ICI, "starter.css")).read())
     selecteur = open(os.path.join(ICI, "selecteur.js")).read()
+    liens = open(os.path.join(ICI, "liens.js")).read()
     vu = None  # time of the last answer from the DevTools port
     while os.path.exists("/proc/%d" % pid):
         time.sleep(0.5)
@@ -162,6 +163,7 @@ def main():
                 elif url.endswith("index.html") and not bureau:
                     evaluer(p, MOBILE)
                     evaluer(p, selecteur)
+                    evaluer(p, liens)
             except (OSError, ValueError, KeyError):
                 pass
 

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Obsidian
+Icon=obsidian-sailfish
+Exec=/usr/bin/obsidian-sailfish
+Categories=Office;
+X-Flatpak=md.obsidian.Obsidian
+
+[X-Sailjail]
+Sandboxing=Disabled
