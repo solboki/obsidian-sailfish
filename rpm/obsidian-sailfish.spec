@@ -33,8 +33,6 @@ Independent project, not affiliated with Obsidian or Jolla.
 
 %install
 d=%{buildroot}/usr/share/%{name}
-/usr/share/applications/obsidian-sailfish.desktop
-/usr/share/icons/hicolor/*/apps/obsidian-sailfish.png
 install -d $d/egl-pont $d/qml %{buildroot}/usr/bin
 install -m 0755 obsidian-sailfish preparer.sh lanceur.sh coffre appui $d/
 install -m 0644 wl-relais.py maliit_pont.py veilleur.py selecteur.js liens.js starter.css \
