@@ -46,18 +46,28 @@ These are the only steps that need root.
 
 ### RPM package
 
-The simplest way. Download the latest `obsidian-sailfish-*.aarch64.rpm` from
-the [Releases](https://github.com/solboki/obsidian-sailfish/releases) on the
-phone, then install it by opening it from the file manager (allow untrusted
-software in Settings first), or as root:
+The simplest way. `flatpak` and `flatpak-runner` only come from rinigus'
+Flatpak repository, which must be enabled **before** installing the package
+(as root, once):
+
+```sh
+devel-su ssu ar rinigus-flatpak https://repo.sailfishos.org/obs/home:/rinigus:/flatpak/sailfish_latest_aarch64/
+devel-su pkcon refresh
+```
+
+Then download the latest `obsidian-sailfish-*.aarch64.rpm` from the
+[Releases](https://github.com/solboki/obsidian-sailfish/releases) on the
+phone and install it:
 
 ```sh
 devel-su pkcon install-local obsidian-sailfish-*.aarch64.rpm
 ```
 
-The package pulls in `flatpak`, `flatpak-runner` and the Python modules, as
-long as the repositories that provide them are enabled, and raises the
-inotify limit. Obsidian itself is not in the package: the first time you
+`flatpak`, `flatpak-runner` and the other dependencies are then installed
+with the package; without the repository, the installation fails on a missing
+dependency. The package also raises the inotify limit.
+
+Obsidian itself is not in the package: the first time you
 touch the “Obsidian” icon, a screen installs it from Flathub for your user
 (several hundred megabytes, a few minutes), then Obsidian starts. Until then
 the icon is a plain one: Obsidian's own is made on the phone from the Flatpak,
