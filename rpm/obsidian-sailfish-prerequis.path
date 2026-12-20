@@ -1,0 +1,8 @@
+[Unit]
+Description=Obsidian for Sailfish: request to install Flatpak (first-start screen)
+
+[Path]
+PathExists=/run/obsidian-sailfish/demande
+
+[Install]
+WantedBy=multi-user.target

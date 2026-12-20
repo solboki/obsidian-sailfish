@@ -18,19 +18,36 @@ rm -f "$CACHE/relancer"
 
 # Installed from the RPM package: Obsidian itself comes from Flathub, fetched
 # for the user at the first start behind a small progress screen (qml/).
-if [ ! -d "$HOME/.local/share/flatpak/app/$APP" ]; then
+# The same screen offers to install Flatpak itself when it is missing, also
+# when it was removed after Obsidian was fetched.
+if [ ! -d "$HOME/.local/share/flatpak/app/$APP" ] || ! command -v flatpak >/dev/null; then
     [ "$ICI" = /usr/share/obsidian-sailfish ] && sailfish-qml obsidian-sailfish
+    command -v flatpak >/dev/null || { echo "Flatpak is not installed (see README.md)" >&2; exit 1; }
     [ -d "$HOME/.local/share/flatpak/app/$APP" ] || { echo "Obsidian is not installed (see README.md)" >&2; exit 1; }
 fi
+
+# The second launcher the "Flatpak" application may have made is hidden
+sh "$ICI/masquer_doublon.sh" --une-fois
 
 # The relay: a local copy if there is one, otherwise the firefox-sailfish one.
 RELAIS="$ICI/wl-relais.py"
 [ -f "$RELAIS" ] || RELAIS="${OBSIDIAN_SAILFISH_RELAIS:-$HOME/src/firefox-sailfish}/wl-relais.py"
 [ -f "$RELAIS" ] || { echo "wl-relais.py not found (install firefox-sailfish first)" >&2; exit 1; }
 
-# Interface scale: the window is 375 points wide, as on other phones.
-# OBSIDIAN_SAILFISH_ECHELLE forces another value.
+# Interface scale: the window is 375 points wide, as on other phones. The
+# width is the one Lipstick uses, which on some phones is below the screen's
+# largest mode (4K screens run at a lower resolution); the screen's modes are
+# only the fallback. OBSIDIAN_SAILFISH_ECHELLE forces another value.
 ECHELLE="$OBSIDIAN_SAILFISH_ECHELLE"
+if [ -z "$ECHELLE" ]; then
+    L=$(dconf read /lipstick/screen/primary/width 2>/dev/null)
+    H=$(dconf read /lipstick/screen/primary/height 2>/dev/null)
+    case "$L$H" in
+        ""|*[!0-9]*) ;;
+        *) [ "$L" -gt 0 ] && [ "$H" -gt 0 ] &&
+               ECHELLE=$(LC_ALL=C awk -v l="$L" -v h="$H" 'BEGIN { printf "%.2f", (l < h ? l : h) / 375 }') ;;
+    esac
+fi
 if [ -z "$ECHELLE" ]; then
     ECHELLE=$(cat /sys/class/drm/*/modes 2>/dev/null | LC_ALL=C awk -Fx '
         { h = $2; sub(/[^0-9].*/, "", h); m = ($1 < h + 0) ? $1 : h + 0; if (m > max) max = m }

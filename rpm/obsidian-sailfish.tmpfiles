@@ -1,0 +1,2 @@
+# Where the first-start screen asks for Flatpak to be installed (prerequis.sh)
+d /run/obsidian-sailfish 1777 root root -

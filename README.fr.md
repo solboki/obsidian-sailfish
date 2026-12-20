@@ -27,8 +27,10 @@ dont il reprend le relais Wayland.
 ## Prérequis
 
 - Sailfish OS sur aarch64 (développé sur Sailfish OS 5.2).
-- `flatpak` et `flatpak-runner` (paquets de rinigus, dépôt OBS
-  `home:rinigus:flatpak`), `python3-dbus`, `python3-gobject`.
+- `flatpak` (paquet de rinigus, dépôt OBS `home:rinigus:flatpak`). Sailfish
+  ne le fournit pas : voir l'avertissement ci-dessous. Flatpak Runner n'est
+  pas nécessaire.
+- `python3-dbus`, `python3-gobject` (installés avec le paquet RPM).
 - `gcc` pour compiler le petit pont graphique (facultatif : sans lui,
   l'installateur télécharge les bibliothèques précompilées de la dernière
   [Release](https://github.com/solboki/obsidian-sailfish/releases)).
@@ -42,20 +44,23 @@ dont il reprend le relais Wayland.
 
 Ce sont les seules étapes qui demandent root.
 
+> **À lire avant d'installer : un dépôt de logiciels est ajouté à votre
+> téléphone.** Obsidian fonctionne grâce à Flatpak, qui ne fait pas partie de
+> Sailfish OS. Si Flatpak manque, le premier démarrage de l'application
+> **demande votre accord**, puis ajoute le dépôt de rinigus
+> (`https://repo.sailfishos.org/obs/home:/rinigus:/flatpak/`) aux sources de
+> logiciels du téléphone et en installe le paquet `flatpak` et ses
+> dépendances, en root. Rien n'est ajouté sans cet accord. Le dépôt et
+> ces paquets **restent sur le téléphone**, et sont mis à jour par ce
+> dépôt, même après la désinstallation d'Obsidian. Pour les retirer :
+> `devel-su pkcon remove flatpak` et
+> `devel-su ssu rr rinigus-flatpak`.
+
 ## Installation
 
 ### Paquet RPM
 
-Le plus simple. `flatpak` et `flatpak-runner` ne viennent que du dépôt Flatpak
-de rinigus, qu'il faut activer **avant** d'installer le paquet (en root, une
-seule fois) :
-
-```sh
-devel-su ssu ar rinigus-flatpak https://repo.sailfishos.org/obs/home:/rinigus:/flatpak/sailfish_latest_aarch64/
-devel-su pkcon refresh
-```
-
-Téléchargez ensuite sur le téléphone le dernier
+Le plus simple. Téléchargez sur le téléphone le dernier
 `obsidian-sailfish-*.aarch64.rpm` des
 [Releases](https://github.com/solboki/obsidian-sailfish/releases) et
 installez-le :
@@ -64,9 +69,17 @@ installez-le :
 devel-su pkcon install-local obsidian-sailfish-*.aarch64.rpm
 ```
 
-`flatpak`, `flatpak-runner` et les autres dépendances sont alors installés
-avec le paquet ; sans ce dépôt, l'installation échoue sur une dépendance
-manquante. Le paquet relève aussi la limite inotify.
+Au premier démarrage, l'application propose d'installer Flatpak s'il manque
+(voir l'avertissement ci-dessus). Pour le faire soi-même, avant le premier
+démarrage :
+
+```sh
+devel-su ssu ar rinigus-flatpak https://repo.sailfishos.org/obs/home:/rinigus:/flatpak/sailfish_latest_aarch64/
+devel-su pkcon refresh
+devel-su pkcon install flatpak
+```
+
+Le paquet relève aussi la limite inotify.
 
 Obsidian lui-même n'est pas dans le paquet : au premier appui sur l'icône
 « Obsidian », un écran l'installe depuis Flathub pour votre utilisateur
@@ -85,8 +98,7 @@ réglages d'Obsidian (dont la liste des coffres) sont conservés, et
 
 Avec [Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon), scannez ce code
 (ou ajoutez `https://github.com/solboki/obsidian-sailfish`) pour installer le
-paquet et suivre ses mises à jour ; le dépôt ci-dessus doit être activé
-d'abord, car Harpoon ne fournit pas Flatpak.
+paquet et suivre ses mises à jour.
 
 ### Depuis les sources
 
@@ -119,7 +131,9 @@ script le télécharge dans `~/.local/bin` s'il n'est pas déjà installé
 | `veilleur.py`, `starter.css` | pendant qu'Obsidian tourne : active l'interface téléphone, adapte le choix du coffre et les panneaux latéraux, relance un Obsidian gelé |
 | `selecteur.js` | sélecteur dans la page pour choisir un dossier ou un fichier et pour en enregistrer un (export PDF et image, extensions), à la place du dialogue GTK que Lipstick affiche mal |
 | `liens.js` | confie les liens destinés à d'autres applications (web, courriel, téléphone) au service d'ouverture de Sailfish, le portail Flatpak prévu pour cela n'existant pas sur Sailfish |
-| `preparer.sh`, `lanceur.sh`, `qml/`, `rpm/` | préparation par utilisateur (Obsidian depuis Flathub, pilotes graphiques), entrée de la grille des applications et son icône, écran de premier lancement et fabrication du paquet RPM |
+| `preparer.sh`, `pilotes.sh`, `lanceur.sh`, `qml/`, `rpm/` | préparation par utilisateur (Obsidian depuis Flathub, pilotes graphiques avec le script de Flatpak Runner), entrée de la grille des applications et son icône, écran de premier lancement et fabrication du paquet RPM |
+| `prerequis.sh` | service root du paquet : installe Flatpak depuis le dépôt de rinigus quand l'utilisateur l'accepte sur l'écran de premier lancement |
+| `masquer_doublon.sh` | masque le second lanceur d'Obsidian que crée l'application « Flatpak » (Flatpak Runner), si l'utilisateur l'a |
 | `coffre` | enregistre le coffre à ouvrir |
 | `rafraichissement.py` | lit la fréquence de l'écran |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placée devant le pilote du téléphone : répond à la demande d'affichage GBM de Chromium par l'affichage Wayland du pilote, cadence les images au rythme de l'écran |
@@ -176,4 +190,5 @@ par l'auteur. Relectures et corrections bienvenues.
 
 ## Licence
 
-[Mozilla Public License 2.0](LICENSE).
+[Mozilla Public License 2.0](LICENSE). `pilotes.sh` vient de Flatpak Runner, de
+rinigus, sous licence BSD 3 clauses (`LICENSE.flatpak-runner`).

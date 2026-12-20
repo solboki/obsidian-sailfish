@@ -1,0 +1,6 @@
+[Unit]
+Description=Obsidian for Sailfish: hides the second launcher made by Flatpak Runner
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/share/obsidian-sailfish/masquer_doublon.sh

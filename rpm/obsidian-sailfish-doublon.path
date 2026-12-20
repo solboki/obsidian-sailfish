@@ -1,0 +1,10 @@
+[Unit]
+Description=Obsidian for Sailfish: watches for the second launcher made by Flatpak Runner
+
+[Path]
+# (the folder: a watch on the file alone misses a launcher that is deleted,
+# then written again)
+PathChanged=%h/.local/share/applications
+
+[Install]
+WantedBy=user-session.target

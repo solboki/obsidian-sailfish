@@ -1,6 +1,8 @@
-// First start of the RPM package: Obsidian is fetched from Flathub for the
-// user (several hundred megabytes), which takes a few minutes. This screen
-// shows the progress, then closes and lets the launcher start Obsidian.
+// Screen of the RPM package, shown by the launcher before Obsidian.
+// First start: Obsidian is fetched from Flathub for the user (several hundred
+// megabytes), which takes a few minutes; the screen shows the progress.
+// If Flatpak itself is missing, the screen first asks before installing it.
+// It closes by itself and lets the launcher start Obsidian.
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import io.thp.pyotherside 1.5
@@ -9,7 +11,26 @@ ApplicationWindow {
     id: fenetre
     property bool fr: Qt.locale().name.substring(0, 2) === "fr"
     property bool echec: false
+    property bool travail: false
+    property bool manque: false       // Flatpak is not installed
+    property bool echecPrerequis: false
+    property bool question: manque && !travail && !echec
+    property string commandes: "devel-su ssu ar rinigus-flatpak https://repo.sailfishos.org/obs/home:/rinigus:/flatpak/sailfish_latest_aarch64/\ndevel-su pkcon refresh\ndevel-su pkcon install flatpak"
     property string ligne: ""
+
+    function texte() {
+        if (echecPrerequis)
+            return fr ? "Flatpak n'a pas pu être installé. Vérifiez la connexion, ou installez-le depuis le Terminal avec les commandes ci-dessous, puis relancez Obsidian."
+                      : "Flatpak could not be installed. Check the connection, or install it from the Terminal with the commands below, then start Obsidian again."
+        if (manque && !travail)
+            return fr ? "Obsidian a besoin de Flatpak, qui n'est pas installé sur ce téléphone."
+                      : "Obsidian needs Flatpak, which is not installed on this phone."
+        if (echec)
+            return fr ? "L'installation a échoué. Vérifiez la connexion et l'espace libre, puis relancez Obsidian."
+                      : "The installation failed. Check the connection and the free space, then start Obsidian again."
+        return fr ? "Premier lancement : installation d'Obsidian depuis Flathub. Cela prend quelques minutes, gardez cette fenêtre ouverte."
+                  : "First start: installing Obsidian from Flathub. This takes a few minutes, keep this window open."
+    }
 
     initialPage: Component {
         Page {
@@ -26,16 +47,22 @@ ApplicationWindow {
                         width: parent.width - 2 * x
                         wrapMode: Text.Wrap
                         color: Theme.highlightColor
-                        text: fenetre.echec
-                            ? (fenetre.fr ? "L'installation a échoué. Vérifiez la connexion et l'espace libre, puis relancez Obsidian."
-                                          : "The installation failed. Check the connection and the free space, then start Obsidian again.")
-                            : (fenetre.fr ? "Premier lancement : installation d'Obsidian depuis Flathub. Cela prend quelques minutes, gardez cette fenêtre ouverte."
-                                          : "First start: installing Obsidian from Flathub. This takes a few minutes, keep this window open.")
+                        text: fenetre.texte()
+                    }
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        wrapMode: Text.Wrap
+                        visible: fenetre.question
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.secondaryHighlightColor
+                        text: fenetre.fr ? "« Installer » ajoute le dépôt de logiciels de rinigus (repo.sailfishos.org, home:rinigus:flatpak) aux sources de ce téléphone, puis installe le paquet flatpak et ses dépendances. Ils resteront installés, et mis à jour par ce dépôt, même si Obsidian est désinstallé."
+                                         : "\"Install\" adds rinigus's software repository (repo.sailfishos.org, home:rinigus:flatpak) to this phone's sources, then installs the package flatpak and its dependencies. They stay installed, and updated from that repository, even if Obsidian is uninstalled."
                     }
                     BusyIndicator {
                         anchors.horizontalCenter: parent.horizontalCenter
                         size: BusyIndicatorSize.Large
-                        running: !fenetre.echec
+                        running: !fenetre.echec && !fenetre.question
                         visible: running
                     }
                     Label {
@@ -44,7 +71,22 @@ ApplicationWindow {
                         wrapMode: Text.Wrap
                         font.pixelSize: Theme.fontSizeSmall
                         color: Theme.secondaryColor
-                        text: fenetre.ligne
+                        text: fenetre.echecPrerequis ? fenetre.commandes + "\n\n" + fenetre.ligne : fenetre.ligne
+                    }
+                    Button {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: fenetre.question
+                        text: fenetre.fr ? "Installer" : "Install"
+                        onClicked: {
+                            fenetre.travail = true
+                            python.call("premier.installer_prerequis", [])
+                        }
+                    }
+                    Button {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: fenetre.question
+                        text: fenetre.fr ? "Annuler" : "Cancel"
+                        onClicked: Qt.quit()
                     }
                     Button {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -58,11 +100,24 @@ ApplicationWindow {
     }
 
     Python {
+        id: python
         Component.onCompleted: {
             addImportPath(Qt.resolvedUrl("."))
             setHandler("ligne", function (l) { fenetre.ligne = l })
-            setHandler("fin", function (code) { if (code === 0) Qt.quit(); else fenetre.echec = true })
-            importModule("premier", function () { call("premier.lancer", []) })
+            setHandler("fin", function (code) {
+                if (code === 0) Qt.quit()
+                else { fenetre.echecPrerequis = code === 2; fenetre.echec = true }
+            })
+            importModule("premier", function () {
+                call("premier.prerequis", [], function (presents) {
+                    if (presents) {
+                        fenetre.travail = true
+                        call("premier.lancer", [])
+                    } else {
+                        fenetre.manque = true
+                    }
+                })
+            })
         }
         onError: { fenetre.ligne = traceback; fenetre.echec = true }
     }

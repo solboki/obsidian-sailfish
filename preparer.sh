@@ -12,15 +12,12 @@ command -v flatpak >/dev/null || { dire "Flatpak n'est pas installé : voir READ
 
 echo "== Obsidian (Flathub)"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y --noninteractive flathub $APP
+# (already there when only Flatpak itself had gone missing)
+flatpak info --user $APP >/dev/null 2>&1 || flatpak install --user -y --noninteractive flathub $APP
 
 dire "== Pilotes graphiques du téléphone (extension GL)" "== Phone graphics drivers (GL extension)"
-SYNC=/usr/share/flatpak-runner/scripts/flatpak-extension-hybris
-[ "$(uname -m)" = aarch64 ] && SYNC="$SYNC-aarch64"
 if [ -d "$HOME/.local/share/flatpak/extension/org.freedesktop.Platform.GL.host" ]; then
     dire "Extension déjà présente." "Extension already there."
-elif [ -x "$SYNC" ]; then
-    "$SYNC"
 else
-    dire "flatpak-runner est absent : pas d'extension GL, Obsidian utilisera le rendu logiciel (lent)." "flatpak-runner is missing: no GL extension, Obsidian will use software rendering (slow)." >&2
+    sh "$(dirname "$(readlink -f "$0")")/pilotes.sh"
 fi

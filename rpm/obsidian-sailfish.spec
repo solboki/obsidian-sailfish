@@ -7,13 +7,16 @@ AutoReqProv: no
 
 Name:       obsidian-sailfish
 Summary:    Obsidian (official Flathub build) adapted to Sailfish OS
-Version:    0.3.0
+Version:    0.4.0
 Release:    1
 License:    MPL-2.0
 URL:        https://github.com/solboki/obsidian-sailfish
 Source0:    %{name}-%{version}.tar.gz
-Requires:   flatpak
-Requires:   flatpak-runner
+# flatpak is needed too, but comes from a repository that Sailfish does not
+# know: required here, the package could not be installed at all without it.
+# The first-start screen offers to install it (prerequis.sh). Flatpak Runner
+# is not needed: its script for the graphics drivers is shipped (pilotes.sh).
+Requires:   rsync
 Requires:   python3-base
 Requires:   python3-dbus
 Requires:   python3-gobject
@@ -34,13 +37,24 @@ Independent project, not affiliated with Obsidian or Jolla.
 %install
 d=%{buildroot}/usr/share/%{name}
 install -d $d/egl-pont $d/qml %{buildroot}/usr/bin
-install -m 0755 obsidian-sailfish preparer.sh lanceur.sh coffre appui $d/
+install -m 0755 obsidian-sailfish preparer.sh lanceur.sh prerequis.sh pilotes.sh masquer_doublon.sh coffre appui $d/
 install -m 0644 wl-relais.py maliit_pont.py veilleur.py selecteur.js liens.js starter.css \
     rafraichissement.py cdp.py symboliser.py $d/
 install -m 0644 egl-pont/prepare.py egl-pont/adresses.py egl-pont/adresses.txt $d/egl-pont/
 install -m 0755 egl-pont/libEGL.so.1 egl-pont/libxl-pont.so $d/egl-pont/
 install -m 0644 qml/obsidian-sailfish.qml qml/premier.py $d/qml/
 ln -s ../share/%{name}/obsidian-sailfish %{buildroot}/usr/bin/obsidian-sailfish
+# Flatpak installed on request (prerequis.sh): the screen creates a file, a
+# path unit starts the root service.
+install -D -m 0644 rpm/obsidian-sailfish-prerequis.service %{buildroot}/usr/lib/systemd/system/obsidian-sailfish-prerequis.service
+install -D -m 0644 rpm/obsidian-sailfish-prerequis.path %{buildroot}/usr/lib/systemd/system/obsidian-sailfish-prerequis.path
+install -D -m 0644 rpm/obsidian-sailfish.tmpfiles %{buildroot}/usr/lib/tmpfiles.d/obsidian-sailfish.conf
+# Second launcher made by Flatpak Runner, hidden as soon as it appears
+# (masquer_doublon.sh): path unit of the user.
+install -D -m 0644 rpm/obsidian-sailfish-doublon.service %{buildroot}/usr/lib/systemd/user/obsidian-sailfish-doublon.service
+install -D -m 0644 rpm/obsidian-sailfish-doublon.path %{buildroot}/usr/lib/systemd/user/obsidian-sailfish-doublon.path
+install -d %{buildroot}/usr/lib/systemd/user/user-session.target.wants
+ln -s ../obsidian-sailfish-doublon.path %{buildroot}/usr/lib/systemd/user/user-session.target.wants/obsidian-sailfish-doublon.path
 # Obsidian watches every folder of a vault: the Sailfish default is too low
 install -d %{buildroot}/etc/sysctl.d
 echo fs.inotify.max_user_watches=524288 > %{buildroot}/etc/sysctl.d/91-obsidian-sailfish.conf
@@ -58,6 +72,9 @@ done
 # by Obsidian's own, shaped on the phone.
 %post
 sysctl -p /etc/sysctl.d/91-obsidian-sailfish.conf >/dev/null 2>&1 || :
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/obsidian-sailfish.conf >/dev/null 2>&1 || :
+systemctl daemon-reload >/dev/null 2>&1 || :
+systemctl enable --now obsidian-sailfish-prerequis.path >/dev/null 2>&1 || :
 u=$(getent passwd 100000 | cut -d: -f1)
 if [ -n "$u" ]; then
     chown "$u" /usr/share/applications/obsidian-sailfish.desktop /usr/share/icons/hicolor/*/apps/obsidian-sailfish.png || :
@@ -68,8 +85,16 @@ fi
 # package put in the user's folder. Obsidian's settings (among them the list
 # of vaults) are kept: rm -rf ~/.var/app/md.obsidian.Obsidian erases them.
 # The vaults themselves are never touched.
+%preun
+if [ "$1" = 0 ]; then
+    systemctl disable --now obsidian-sailfish-prerequis.path >/dev/null 2>&1 || :
+    u=$(getent passwd 100000 | cut -d: -f1)
+    [ -z "$u" ] || su "$u" -c "XDG_RUNTIME_DIR=/run/user/100000 systemctl --user stop obsidian-sailfish-doublon.path" >/dev/null 2>&1 || :
+fi
+
 %postun
 if [ "$1" = 0 ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || :
     u=$(getent passwd 100000 | cut -d: -f1)
     h=$(getent passwd 100000 | cut -d: -f6)
     if [ -n "$u" ] && [ -n "$h" ]; then
@@ -87,9 +112,15 @@ fi
 
 %files
 %config /etc/sysctl.d/91-obsidian-sailfish.conf
-%license LICENSE
+%license LICENSE LICENSE.flatpak-runner
 %doc README.md README.fr.md
 /usr/bin/obsidian-sailfish
 /usr/share/%{name}
+/usr/lib/systemd/system/obsidian-sailfish-prerequis.service
+/usr/lib/systemd/system/obsidian-sailfish-prerequis.path
+/usr/lib/tmpfiles.d/obsidian-sailfish.conf
+/usr/lib/systemd/user/obsidian-sailfish-doublon.service
+/usr/lib/systemd/user/obsidian-sailfish-doublon.path
+/usr/lib/systemd/user/user-session.target.wants/obsidian-sailfish-doublon.path
 /usr/share/applications/obsidian-sailfish.desktop
 /usr/share/icons/hicolor/*/apps/obsidian-sailfish.png
