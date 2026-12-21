@@ -1,0 +1,7 @@
+# The Obsidian (Flathub build) this release was tested with, and whose binary
+# egl-pont/adresses.txt was made for: with any other build, hardware graphics
+# are off (slow). After an update of the package, users are offered this
+# build; a newer one waits for a release that names it here. commit: Flathub commit of that version
+# (aarch64), from "flatpak info --user md.obsidian.Obsidian".
+version=1.15.1
+commit=0d337b1a87c4da37b5082baf965c5b944fba6bbb52bb61a90ea871eb7c56aa7d

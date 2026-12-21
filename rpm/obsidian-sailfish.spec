@@ -7,7 +7,7 @@ AutoReqProv: no
 
 Name:       obsidian-sailfish
 Summary:    Obsidian (official Flathub build) adapted to Sailfish OS
-Version:    0.4.0
+Version:    0.5.0
 Release:    1
 License:    MPL-2.0
 URL:        https://github.com/solboki/obsidian-sailfish
@@ -37,9 +37,9 @@ Independent project, not affiliated with Obsidian or Jolla.
 %install
 d=%{buildroot}/usr/share/%{name}
 install -d $d/egl-pont $d/qml %{buildroot}/usr/bin
-install -m 0755 obsidian-sailfish preparer.sh lanceur.sh prerequis.sh pilotes.sh masquer_doublon.sh coffre appui $d/
+install -m 0755 obsidian-sailfish preparer.sh lanceur.sh prerequis.sh pilotes.sh masquer_doublon.sh mettre_a_jour.sh coffre appui $d/
 install -m 0644 wl-relais.py maliit_pont.py veilleur.py selecteur.js liens.js starter.css \
-    rafraichissement.py cdp.py symboliser.py $d/
+    rafraichissement.py cdp.py symboliser.py mise_a_jour.py obsidian-valide $d/
 install -m 0644 egl-pont/prepare.py egl-pont/adresses.py egl-pont/adresses.txt $d/egl-pont/
 install -m 0755 egl-pont/libEGL.so.1 egl-pont/libxl-pont.so $d/egl-pont/
 install -m 0644 qml/obsidian-sailfish.qml qml/premier.py $d/qml/
@@ -103,7 +103,7 @@ if [ "$1" = 0 ]; then
     u=$(getent passwd 100000 | cut -d: -f1)
     h=$(getent passwd 100000 | cut -d: -f6)
     if [ -n "$u" ] && [ -n "$h" ]; then
-        su "$u" -c "flatpak uninstall --user -y --noninteractive md.obsidian.Obsidian; flatpak uninstall --user -y --noninteractive --unused" >/dev/null 2>&1 || :
+        su "$u" -c "flatpak mask --user --remove md.obsidian.Obsidian; flatpak uninstall --user -y --noninteractive md.obsidian.Obsidian; flatpak uninstall --user -y --noninteractive --unused" >/dev/null 2>&1 || :
         rm -f "$h/.local/share/applications/obsidian-sailfish.desktop" "$h/.local/share/icons/obsidian-sailfish.png"
         rm -rf "$h/.cache/obsidian-sailfish"
         # the icon tool, only if lanceur.sh downloaded it

@@ -1,16 +1,49 @@
 """Screen of the RPM package (obsidian-sailfish.qml). At the first start it
 offers to install Flatpak if it is missing (prerequis.sh, through a root
-service of the package), then runs preparer.sh and lanceur.sh. The output of
-the scripts is reported to the screen."""
+service of the package), then runs preparer.sh and lanceur.sh; when the
+launcher has an update of Obsidian to offer (mise_a_jour.py), it runs
+mettre_a_jour.sh once the user agrees. The output of the scripts is reported
+to the screen."""
+import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
 import pyotherside
 
 ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ICI)
+LANCEUR = 'sh "$0/lanceur.sh" /usr/bin/obsidian-sailfish'
+
+
+def offre():
+    """The update to offer ({} at the first start): set by the launcher."""
+    try:
+        return json.loads(os.environ.get("OBSIDIAN_SAILFISH_OFFRE") or "{}")
+    except ValueError:
+        return {}
+
+
+def _executer(commande, *arguments, apres=None):
+    def travail():
+        try:
+            p = subprocess.Popen(["sh", "-c", commande, ICI] + list(arguments), stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, universal_newlines=True, errors="replace")
+            for ligne in p.stdout:
+                ligne = ligne.strip()
+                if ligne:
+                    pyotherside.send("ligne", ligne)
+            code = p.wait()
+            if code == 0 and apres:
+                apres()
+        except Exception as e:
+            pyotherside.send("ligne", str(e))
+            code = 1
+        pyotherside.send("fin", code)
+    threading.Thread(target=travail, daemon=True).start()
 DEMANDE = "/run/obsidian-sailfish/demande"
 JOURNAL = "/run/obsidian-sailfish-prerequis.log"
 
@@ -55,19 +88,15 @@ def installer_prerequis():
 
 
 def lancer():
-    def travail():
-        try:
-            # Obsidian and the drivers, then the launcher again: it gets Obsidian's icon
-            commande = 'sh "$0/preparer.sh" && sh "$0/lanceur.sh" /usr/bin/obsidian-sailfish'
-            p = subprocess.Popen(["sh", "-c", commande, ICI], stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, universal_newlines=True, errors="replace")
-            for ligne in p.stdout:
-                ligne = ligne.strip()
-                if ligne:
-                    pyotherside.send("ligne", ligne)
-            code = p.wait()
-        except Exception as e:
-            pyotherside.send("ligne", str(e))
-            code = 1
-        pyotherside.send("fin", code)
-    threading.Thread(target=travail, daemon=True).start()
+    # Obsidian and the drivers, then the launcher again: it gets Obsidian's icon
+    _executer('sh "$0/preparer.sh" && ' + LANCEUR)
+
+
+def mettre_a_jour(commit):
+    import mise_a_jour
+    _executer('sh "$0/mettre_a_jour.sh" "$1" && ' + LANCEUR, commit or "", apres=mise_a_jour.faite)
+
+
+def reporter():
+    import mise_a_jour
+    mise_a_jour.reporter()

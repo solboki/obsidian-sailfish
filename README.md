@@ -132,6 +132,7 @@ and keeps the original Obsidian icon when that fails.
 | `preparer.sh`, `pilotes.sh`, `lanceur.sh`, `qml/`, `rpm/` | per-user setup (Obsidian from Flathub, graphics drivers with Flatpak Runner's script), the app grid entry and its icon, the first-start screen and the RPM packaging |
 | `prerequis.sh` | root service of the package: installs Flatpak from rinigus's repository when the user agrees on the first-start screen |
 | `masquer_doublon.sh` | hides the second launcher of Obsidian that the "Flatpak" application (Flatpak Runner) makes, if the user has it |
+| `mise_a_jour.py`, `mettre_a_jour.sh`, `obsidian-valide` | updates of Obsidian itself: the version this release was tested with, offered after an update of the package |
 | `coffre` | registers the vault to open |
 | `rafraichissement.py` | reads the screen's refresh rate |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placed in front of the phone's driver: answers Chromium's request for a GBM display with the driver's Wayland display, paces frames at the screen's rate |
@@ -147,6 +148,28 @@ The display scale is computed from the screen width (375-point wide window);
 the relay verbose. The log of the last run is in
 `~/.cache/obsidian-sailfish/journal.log`. Comments are in English; identifiers
 and log messages are in French.
+
+### Updates of Obsidian itself
+
+Nothing updates a Flatpak by itself on Sailfish, and hardware graphics only
+work with the Obsidian build this project was released for. So Obsidian is
+updated through this package:
+
+- each release names, in `obsidian-valide`, the Obsidian build it was tested
+  with, and brings the matching `egl-pont/adresses.txt`;
+- after an update of the package (Harpoon, or a newer RPM), the next start
+  offers to bring Obsidian to that build: “Update” or “Later”;
+- Obsidian is masked in Flatpak, so that a plain `flatpak update` does not
+  bring an untested build; at the first installation, the tested build is
+  taken even when Flathub is already ahead.
+
+Obsidian's own updater, inside the app, only renews its interface code and
+keeps working as usual. To manage the Flatpak yourself instead, create the
+empty file `~/.config/obsidian-sailfish/mises-a-jour-libres` and run
+`flatpak mask --user --remove md.obsidian.Obsidian`; `mettre_a_jour.sh`
+installs the latest version, tested or not. For the maintainer, a daily
+GitHub workflow (`veille-obsidian.yml`) opens an issue here when Flathub has
+a version to test.
 
 ### After an Obsidian update
 

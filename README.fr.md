@@ -134,6 +134,7 @@ script le télécharge dans `~/.local/bin` s'il n'est pas déjà installé
 | `preparer.sh`, `pilotes.sh`, `lanceur.sh`, `qml/`, `rpm/` | préparation par utilisateur (Obsidian depuis Flathub, pilotes graphiques avec le script de Flatpak Runner), entrée de la grille des applications et son icône, écran de premier lancement et fabrication du paquet RPM |
 | `prerequis.sh` | service root du paquet : installe Flatpak depuis le dépôt de rinigus quand l'utilisateur l'accepte sur l'écran de premier lancement |
 | `masquer_doublon.sh` | masque le second lanceur d'Obsidian que crée l'application « Flatpak » (Flatpak Runner), si l'utilisateur l'a |
+| `mise_a_jour.py`, `mettre_a_jour.sh`, `obsidian-valide` | mises à jour d'Obsidian lui-même : version essayée avec cette publication, proposée après une mise à jour du paquet |
 | `coffre` | enregistre le coffre à ouvrir |
 | `rafraichissement.py` | lit la fréquence de l'écran |
 | `egl-pont/egl_pont.c` | `libEGL.so.1` placée devant le pilote du téléphone : répond à la demande d'affichage GBM de Chromium par l'affichage Wayland du pilote, cadence les images au rythme de l'écran |
@@ -149,6 +150,31 @@ L'échelle d'affichage est calculée d'après la largeur de l'écran (fenêtre d
 rend le relais bavard. Le journal du dernier lancement est dans
 `~/.cache/obsidian-sailfish/journal.log`. Les commentaires sont en anglais ;
 les identifiants et les messages du journal sont en français.
+
+### Mises à jour d'Obsidian lui-même
+
+Rien ne met à jour un Flatpak tout seul sur Sailfish, et l'accélération
+graphique ne marche qu'avec la version d'Obsidian pour laquelle ce projet a
+été publié. Obsidian est donc mis à jour à travers ce paquet :
+
+- chaque publication nomme, dans `obsidian-valide`, la version d'Obsidian
+  avec laquelle elle a été essayée, et apporte le `egl-pont/adresses.txt`
+  correspondant ;
+- après une mise à jour du paquet (Harpoon, ou un RPM plus récent), le
+  démarrage suivant propose d'amener Obsidian à cette version : « Mettre à
+  jour » ou « Plus tard » ;
+- Obsidian est masqué dans Flatpak, pour qu'un simple `flatpak update`
+  n'amène pas une version non essayée ; à la première installation, c'est la
+  version essayée qui est prise, même si Flathub est déjà plus loin.
+
+La mise à jour interne d'Obsidian, dans l'application, ne renouvelle que le
+code de son interface et continue de fonctionner comme d'habitude. Pour gérer
+le Flatpak vous-même, créez le fichier vide
+`~/.config/obsidian-sailfish/mises-a-jour-libres` et lancez
+`flatpak mask --user --remove md.obsidian.Obsidian` ; `mettre_a_jour.sh`
+installe la dernière version, essayée ou non. Pour le mainteneur, une tâche
+GitHub quotidienne (`veille-obsidian.yml`) ouvre un ticket ici quand Flathub
+a une version à essayer.
 
 ### Après une mise à jour d'Obsidian
 

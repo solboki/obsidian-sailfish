@@ -26,6 +26,13 @@ if [ ! -d "$HOME/.local/share/flatpak/app/$APP" ] || ! command -v flatpak >/dev/
     [ -d "$HOME/.local/share/flatpak/app/$APP" ] || { echo "Obsidian is not installed (see README.md)" >&2; exit 1; }
 fi
 
+# An update of Obsidian itself is offered here, before Obsidian starts, when
+# the package was tested with a newer build than the installed one
+# (mise_a_jour.py). Package only: the screen is the package's.
+if [ "$ICI" = /usr/share/obsidian-sailfish ] && ! flatpak ps --columns=application 2>/dev/null | grep -q "^$APP\$"; then
+    OFFRE="$(python3 "$ICI/mise_a_jour.py" proposition 2>/dev/null)" && OBSIDIAN_SAILFISH_OFFRE="$OFFRE" sailfish-qml obsidian-sailfish
+fi
+
 # The second launcher the "Flatpak" application may have made is hidden
 sh "$ICI/masquer_doublon.sh" --une-fois
 

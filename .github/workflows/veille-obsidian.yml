@@ -1,0 +1,47 @@
+name: Obsidian watch
+
+# Once a day: when Flathub publishes a version of Obsidian newer than the one
+# named in obsidian-valide, an issue is opened (once per version). It reminds
+# that egl-pont/adresses.txt is to be rebuilt for the new binary, and
+# obsidian-valide updated in a release: the users only get a new Obsidian
+# through a release of this package (mise_a_jour.py).
+
+on:
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare Flathub with obsidian-valide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          derniere=$(curl -fsS -m 30 https://flathub.org/api/v2/appstream/md.obsidian.Obsidian \
+            | python3 -c "import sys, json; v = [r['version'] for r in json.load(sys.stdin)['releases'] if r.get('type', 'stable') == 'stable']; print(max(v, key=lambda x: [int(''.join(c for c in m if c.isdigit()) or 0) for m in x.split('.')]))")
+          validee=$(sed -n 's/^version=//p' obsidian-valide)
+          echo "Flathub: $derniere, tested version: $validee"
+          case "$derniere$validee" in *[!0-9.]*|"") echo "unexpected version numbers" >&2; exit 1 ;; esac
+          plus=$(python3 -c "import sys; n = lambda x: [int(m) for m in x.split('.')]; print('oui' if n(sys.argv[1]) > n(sys.argv[2]) else 'non')" "$derniere" "$validee")
+          [ "$plus" = oui ] || exit 0
+          titre="Obsidian $derniere to test"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "\"$titre\" in:title" --json title --jq '.[].title' | grep -qxF "$titre"; then
+            echo "issue already opened"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$titre" --body "Flathub now publishes Obsidian $derniere; the version this project was last released for is $validee.
+
+          To do:
+          - close Obsidian and run \`sh /usr/share/obsidian-sailfish/mettre_a_jour.sh\`;
+          - rebuild \`egl-pont/adresses.txt\` for the new binary (see \"After an Obsidian update\" in the README);
+          - check hardware graphics, the keyboard, the vault manager and the file chooser;
+          - name the version and its Flathub commit in \`obsidian-valide\`, then publish a release.
+
+          Until then the users stay on Obsidian $validee: the package only offers the version it was released for."
