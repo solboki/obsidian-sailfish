@@ -90,6 +90,11 @@ if [ "$1" = 0 ]; then
     systemctl disable --now obsidian-sailfish-prerequis.path >/dev/null 2>&1 || :
     u=$(getent passwd 100000 | cut -d: -f1)
     [ -z "$u" ] || su "$u" -c "XDG_RUNTIME_DIR=/run/user/100000 systemctl --user stop obsidian-sailfish-doublon.path" >/dev/null 2>&1 || :
+    # A running Obsidian is stopped: left alone, it would survive the removal
+    # of the Flatpak and keep the launcher's single-instance lock, and the
+    # icon of a package installed again would only bring that old window back
+    # instead of starting the installation.
+    [ -z "$u" ] || su "$u" -c "flatpak kill md.obsidian.Obsidian" >/dev/null 2>&1 || :
 fi
 
 %postun
