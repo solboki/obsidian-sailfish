@@ -5,6 +5,7 @@ All the D-Bus traffic lives in a dedicated GLib thread.
 """
 import sys
 import threading
+import time
 
 SERVEUR = "/com/meego/inputmethod/uiserver1"
 IFACE_SERVEUR = "com.meego.inputmethod.uiserver1"
@@ -26,6 +27,7 @@ class PontMaliit:
         dbus.mainloop.glib.threads_init()
         self.boucle_dbus = dbus.mainloop.glib.DBusGMainLoop()
         self.conn = None
+        self.dernier_essai = 0
         self.boucle = GLib.MainLoop()
         # Connect BEFORE starting the loop: otherwise this thread and the
         # loop thread handle the same D-Bus connections at the same time,
@@ -46,6 +48,34 @@ class PontMaliit:
         self.conn = dbus.connection.Connection(str(adresse), mainloop=self.boucle_dbus)
         self.conn.set_exit_on_disconnect(False)
         self.conn.add_message_filter(self._filtre)
+
+    def _relie(self):
+        """True when the keyboard server can be reached (loop thread only).
+
+        The server restarts when a keyboard package is installed or updated,
+        and after a crash: the connection we hold is then dead, and without a
+        new one the keyboard would never open again until the application is
+        restarted. At most one attempt per second: the new server takes a
+        moment to come up."""
+        if self.conn is not None and self.conn.get_is_connected():
+            return True
+        maintenant = time.monotonic()
+        if maintenant - self.dernier_essai < 1:
+            return False
+        self.dernier_essai = maintenant
+        ancienne, self.conn = self.conn, None
+        try:
+            if ancienne is not None:
+                ancienne.close()
+        except Exception:
+            pass
+        try:
+            self._connecter()
+        except Exception as e:
+            print("[wl-relais] maliit: clavier injoignable :", repr(e), file=sys.stderr, flush=True)
+            return False
+        print("[wl-relais] maliit: clavier relié à nouveau", file=sys.stderr, flush=True)
+        return True
 
     def _filtre(self, conn, msg):
         low = self.dbus.lowlevel
@@ -95,6 +125,8 @@ class PontMaliit:
     def _envoyer(self, nom, signature=None, *args):
         def faire():
             try:
+                if not self._relie():
+                    return False
                 m = self.dbus.lowlevel.MethodCallMessage(None, SERVEUR, IFACE_SERVEUR, nom)
                 if signature:
                     m.append(*args, signature=signature)
